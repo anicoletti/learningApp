@@ -54,20 +54,41 @@ export default function SpaceHubScreen({ navigation }: any) {
               </View>
             </TouchableOpacity>
 
-            <View style={[styles.levelCard, styles.levelLocked]}>
-              <Text style={styles.levelLockedText}>🔒 Level 2: Fun Facts</Text>
-              <Text style={styles.levelSubMeta}>{level2Stars > 0 ? `${level2Stars}/3 ★` : 'Coming in Phase 4'}</Text>
-            </View>
+            <TouchableOpacity
+              style={[styles.levelCard, level2Stars > 0 ? styles.levelActive : styles.levelUnlocked]}
+              onPress={() => navigation.navigate('Level2FunFacts')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.levelTitle}>Level 2: Fun Facts</Text>
+              <View style={styles.levelMetaRow}>
+                <Text style={styles.levelScore}>{level2Stars}/3</Text>
+                {renderStars(level2Stars)}
+              </View>
+            </TouchableOpacity>
 
-            <View style={[styles.levelCard, styles.levelLocked]}>
-              <Text style={styles.levelLockedText}>🔒 Level 3: Orbital Speed</Text>
-              <Text style={styles.levelSubMeta}>{level3Stars > 0 ? `${level3Stars}/3 ★` : 'Coming in Phase 4'}</Text>
-            </View>
+            <TouchableOpacity
+              style={[styles.levelCard, level3Stars > 0 ? styles.levelActive : styles.levelUnlocked]}
+              onPress={() => navigation.navigate('Level3OrbitalMechanics')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.levelTitle}>Level 3: Orbital Speed</Text>
+              <View style={styles.levelMetaRow}>
+                <Text style={styles.levelScore}>{level3Stars}/3</Text>
+                {renderStars(level3Stars)}
+              </View>
+            </TouchableOpacity>
 
-            <View style={[styles.levelCard, styles.levelLocked]}>
-              <Text style={styles.levelLockedText}>🔒 Level 4: Build a Planet</Text>
-              <Text style={styles.levelSubMeta}>{level4Stars > 0 ? `${level4Stars}/3 ★` : 'Coming in Phase 4'}</Text>
-            </View>
+            <TouchableOpacity
+              style={[styles.levelCard, level4Stars > 0 ? styles.levelActive : styles.levelUnlocked]}
+              onPress={() => navigation.navigate('Level4BuildPlanet')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.levelTitle}>Level 4: Build a Planet</Text>
+              <View style={styles.levelMetaRow}>
+                <Text style={styles.levelScore}>{level4Stars}/3</Text>
+                {renderStars(level4Stars)}
+              </View>
+            </TouchableOpacity>
           </ScrollView>
 
           <View style={styles.quickActions}>
@@ -91,6 +112,13 @@ export default function SpaceHubScreen({ navigation }: any) {
               activeOpacity={0.85}
             >
               <Text style={[styles.actionPillText, { color: COLORS.textInverse }]}>🌐 3D Space View</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.actionPill, { backgroundColor: '#1E293B', borderWidth: 1, borderColor: COLORS.astronomy }]}
+              onPress={() => navigation.navigate('NightSkyView')}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.actionPillText, { color: COLORS.astronomy }]}>🌌 Night Sky</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -175,6 +203,10 @@ const styles = StyleSheet.create({
   levelActive: {
     backgroundColor: 'rgba(56, 189, 248, 0.14)',
     borderColor: COLORS.astronomy,
+  },
+  levelUnlocked: {
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: COLORS.borderStrong,
   },
   levelLocked: {
     backgroundColor: 'rgba(255, 255, 255, 0.04)',

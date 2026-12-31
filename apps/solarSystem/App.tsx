@@ -20,12 +20,17 @@ import {
   getTotalStars,
   getAstronomyStars,
   getAnatomyStars,
+  getChemistryStars,
 } from 'core-logic';
 
 import { planets } from './data/planets';
 import HomeScreen from './screens/HomeScreen';
 import PlanetDetailScreen from './screens/PlanetDetailScreen';
 import Level1Screen from './screens/Level1Screen';
+import Level2FunFactsScreen from './screens/Level2FunFactsScreen';
+import Level3OrbitalMechanicsScreen from './screens/Level3OrbitalMechanicsScreen';
+import Level4BuildPlanetScreen from './screens/Level4BuildPlanetScreen';
+import NightSkyScreen from './screens/NightSkyScreen';
 import QuizScreen from './screens/QuizScreen';
 import Level1GameScreen from './screens/Level1GameScreen';
 import SpaceHubScreen from './screens/SpaceHubScreen';
@@ -33,6 +38,12 @@ import AnatomyHubScreen from './screens/AnatomyHubScreen';
 import AnatomyWeek1Screen from './screens/AnatomyWeek1Screen';
 import AnatomyWeek2Screen from './screens/AnatomyWeek2Screen';
 import AnatomyGenericScreen from './screens/AnatomyGenericScreen';
+import AnatomyArcadeScreen from './screens/AnatomyArcadeScreen';
+import ChemistryHubScreen from './screens/ChemistryHubScreen';
+import ChemistryLevel1Screen from './screens/ChemistryLevel1Screen';
+import ChemistryLevel2Screen from './screens/ChemistryLevel2Screen';
+import ChemistryLevel3Screen from './screens/ChemistryLevel3Screen';
+import ChemistryLevel4Screen from './screens/ChemistryLevel4Screen';
 
 const AnatomyTissueDefenseScreen = React.lazy(() => import('./screens/AnatomyTissueDefenseScreen'));
 const AnatomySkeletonAssemblyScreen = React.lazy(() => import('./screens/AnatomySkeletonAssemblyScreen'));
@@ -66,6 +77,7 @@ export default function App() {
   const totalStars = getTotalStars(progress);
   const astronomyStars = getAstronomyStars(progress);
   const anatomyStars = getAnatomyStars(progress);
+  const chemistryStars = getChemistryStars(progress);
 
   const navigate = (screenName: ScreenName, params: RouteParams = {}) => {
     setNavState((prev) => pushRoute(prev, screenName, params));
@@ -98,7 +110,12 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (currentScreen !== 'Home' && currentScreen !== 'SpaceHub' && currentScreen !== 'AnatomyHub') {
+    if (
+      currentScreen !== 'Home' &&
+      currentScreen !== 'SpaceHub' &&
+      currentScreen !== 'AnatomyHub' &&
+      currentScreen !== 'ChemistryHub'
+    ) {
       progress.setLastActivity({
         screen: currentScreen,
         params: routeParams,
@@ -120,7 +137,15 @@ export default function App() {
         </View>
       );
     }
-    if (currentScreen === 'SpaceHub' || currentScreen === 'PlanetDetail' || currentScreen === 'Level1') {
+    if (
+      currentScreen === 'SpaceHub' ||
+      currentScreen === 'PlanetDetail' ||
+      currentScreen === 'Level1' ||
+      currentScreen === 'Level2FunFacts' ||
+      currentScreen === 'Level3OrbitalMechanics' ||
+      currentScreen === 'Level4BuildPlanet' ||
+      currentScreen === 'NightSkyView'
+    ) {
       return <StatBadge icon="⭐" label={`${astronomyStars} Stars`} tone="gold" />;
     }
     if (currentScreen === 'AnatomyHub') {
@@ -131,6 +156,15 @@ export default function App() {
           tone="gold"
         />
       );
+    }
+    if (
+      currentScreen === 'ChemistryHub' ||
+      currentScreen === 'ChemistryLevel1' ||
+      currentScreen === 'ChemistryLevel2' ||
+      currentScreen === 'ChemistryLevel3' ||
+      currentScreen === 'ChemistryLevel4'
+    ) {
+      return <StatBadge icon="⭐" label={`${chemistryStars} Stars`} tone="gold" />;
     }
     return null;
   };
@@ -143,6 +177,14 @@ export default function App() {
         return <QuizScreen navigation={navigation} routeParams={routeParams} />;
       case 'Level1':
         return <Level1Screen navigation={navigation} />;
+      case 'Level2FunFacts':
+        return <Level2FunFactsScreen navigation={navigation} />;
+      case 'Level3OrbitalMechanics':
+        return <Level3OrbitalMechanicsScreen navigation={navigation} />;
+      case 'Level4BuildPlanet':
+        return <Level4BuildPlanetScreen navigation={navigation} />;
+      case 'NightSkyView':
+        return <NightSkyScreen navigation={navigation} />;
       case 'PlanetDetail':
         return <PlanetDetailScreen navigation={navigation} routeParams={routeParams} />;
       case 'SpaceHub':
@@ -161,6 +203,24 @@ export default function App() {
             routeParams={routeParams}
           />
         );
+      case 'AnatomyArcade':
+        return (
+          <AnatomyArcadeScreen
+            key={String(routeParams?.week ?? '5')}
+            navigation={navigation}
+            routeParams={routeParams}
+          />
+        );
+      case 'ChemistryHub':
+        return <ChemistryHubScreen navigation={navigation} />;
+      case 'ChemistryLevel1':
+        return <ChemistryLevel1Screen navigation={navigation} />;
+      case 'ChemistryLevel2':
+        return <ChemistryLevel2Screen navigation={navigation} />;
+      case 'ChemistryLevel3':
+        return <ChemistryLevel3Screen navigation={navigation} />;
+      case 'ChemistryLevel4':
+        return <ChemistryLevel4Screen navigation={navigation} />;
       case 'AnatomyTissueDefense':
         return <AnatomyTissueDefenseScreen navigation={navigation} />;
       case 'AnatomySkeletonAssembly':

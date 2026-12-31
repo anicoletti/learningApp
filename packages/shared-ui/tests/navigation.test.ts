@@ -99,9 +99,27 @@ describe('shared-ui navigation state engine', () => {
     assert.deepEqual(state.history, []);
   });
 
-  it('formats dynamic week metadata for AnatomyWeek screens', () => {
+  it('formats dynamic week metadata for AnatomyWeek and AnatomyArcade screens', () => {
     const meta = getScreenMeta('AnatomyWeek', { week: 6 });
     assert.equal(meta.title, 'Week 6: Anatomy');
     assert.equal(meta.shortLabel, 'Week 6');
+
+    const arcadeMeta = getScreenMeta('AnatomyArcade', { week: 8 });
+    assert.equal(arcadeMeta.title, 'Week 8: 2D Arcade');
+    assert.equal(arcadeMeta.shortLabel, 'Week 8 Arcade');
+  });
+
+  it('treats ChemistryHub as a top-level hub and unwinds history to Home', () => {
+    let state = createInitialNavState();
+    state = pushRoute(state, 'ChemistryHub');
+    state = pushRoute(state, 'ChemistryLevel1');
+    state = pushRoute(state, 'ChemistryLevel4');
+    assert.equal(state.history.length, 3);
+
+    state = pushRoute(state, 'ChemistryHub');
+    assert.equal(state.current.screen, 'ChemistryHub');
+    assert.equal(state.history.length, 1);
+    assert.equal(state.history[0].screen, 'Home');
+    assert.equal(getBackLabel(state), 'Home');
   });
 });
