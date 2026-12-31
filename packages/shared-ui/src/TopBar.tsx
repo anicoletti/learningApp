@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { COLORS, RADII, SPACING } from './theme';
 import { SolMascot } from './SolMascot';
 
@@ -20,27 +20,34 @@ export function TopBar({
   accentColor = COLORS.gold,
   rightSlot,
 }: TopBarProps) {
+  const { width } = useWindowDimensions();
+  const isNarrow = width < 520;
+
   return (
-    <View style={styles.wrapper}>
-      <View style={styles.inner}>
-        <View style={styles.leftSlot}>
+    <View style={[styles.wrapper, isNarrow && styles.wrapperNarrow]}>
+      <View style={[styles.inner, isNarrow && styles.innerNarrow]}>
+        <View style={[styles.leftSlot, showBrandLogo && styles.leftSlotBrand]}>
           {onBack ? (
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel={`Back to ${backLabel}`}
-              style={styles.backButton}
+              style={[styles.backButton, isNarrow && styles.backButtonNarrow]}
               onPress={onBack}
               activeOpacity={0.8}
             >
               <Text style={styles.backArrow}>←</Text>
-              <Text style={styles.backLabel} numberOfLines={1}>
+              <Text style={[styles.backLabel, isNarrow && styles.backLabelNarrow]} numberOfLines={1}>
                 {backLabel}
               </Text>
             </TouchableOpacity>
           ) : showBrandLogo ? (
             <View style={styles.brandRow}>
-              <SolMascot size="sm" />
-              <Text style={styles.brandTitle} numberOfLines={1}>
+              <SolMascot size="sm" markOnly />
+              <Text
+                style={[styles.brandTitle, isNarrow && styles.brandTitleNarrow]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {title}
               </Text>
             </View>
@@ -49,14 +56,14 @@ export function TopBar({
 
         {!showBrandLogo ? (
           <View style={styles.centerSlot}>
-            <Text style={[styles.title, { color: COLORS.textPrimary }]} numberOfLines={1}>
+            <Text style={[styles.title, isNarrow && styles.titleNarrow]} numberOfLines={1}>
               {title}
             </Text>
             <View style={[styles.accentUnderline, { backgroundColor: accentColor }]} />
           </View>
         ) : null}
 
-        <View style={styles.rightSlot}>{rightSlot}</View>
+        {rightSlot ? <View style={styles.rightSlot}>{rightSlot}</View> : null}
       </View>
     </View>
   );
@@ -73,6 +80,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     zIndex: 50,
   },
+  wrapperNarrow: {
+    paddingHorizontal: SPACING.md,
+  },
   inner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -80,10 +90,18 @@ const styles = StyleSheet.create({
     minHeight: 44,
     gap: SPACING.md,
   },
+  innerNarrow: {
+    gap: SPACING.sm,
+  },
   leftSlot: {
     flexDirection: 'row',
     alignItems: 'center',
     flexShrink: 1,
+    minWidth: 0,
+  },
+  leftSlotBrand: {
+    flex: 1,
+    minWidth: 0,
   },
   backButton: {
     flexDirection: 'row',
@@ -96,6 +114,11 @@ const styles = StyleSheet.create({
     borderRadius: RADII.pill,
     gap: 6,
   },
+  backButtonNarrow: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 4,
+  },
   backArrow: {
     color: COLORS.textPrimary,
     fontSize: 15,
@@ -107,27 +130,43 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     maxWidth: 140,
   },
+  backLabelNarrow: {
+    fontSize: 12,
+    maxWidth: 88,
+  },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
+    flex: 1,
+    minWidth: 0,
   },
   brandTitle: {
     color: COLORS.textPrimary,
     fontSize: 19,
     fontWeight: '800',
     letterSpacing: 0.4,
+    flexShrink: 1,
+  },
+  brandTitleNarrow: {
+    fontSize: 15,
+    letterSpacing: 0.1,
   },
   centerSlot: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
+    color: COLORS.textPrimary,
     fontSize: 17,
     fontWeight: '800',
     letterSpacing: 0.3,
     textAlign: 'center',
+  },
+  titleNarrow: {
+    fontSize: 15,
   },
   accentUnderline: {
     marginTop: 3,
@@ -140,6 +179,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: SPACING.sm,
+    flexShrink: 0,
+    gap: 6,
   },
 });

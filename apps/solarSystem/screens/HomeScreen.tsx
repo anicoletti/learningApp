@@ -1,7 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image } from 'react-native';
 import { COLORS, RADII, SPACING, SUBJECT_THEMES, SolBanner, SubjectPill } from 'shared-ui';
 import { useProgressStore, getSubjectSummaries } from 'core-logic';
+
+const SUBJECT_ASTRONOMY = require('../assets/sprites/subject_astronomy.png');
+const SUBJECT_ANATOMY = require('../assets/sprites/subject_anatomy.png');
+const SUBJECT_CHEMISTRY = require('../assets/sprites/subject_chemistry.png');
 
 export default function HomeScreen({ navigation }: any) {
   const progress = useProgressStore();
@@ -42,9 +46,7 @@ export default function HomeScreen({ navigation }: any) {
           >
             <SubjectPill subject="astronomy" />
             <View style={styles.emblemArea}>
-              <View style={[styles.emblemGlow, { backgroundColor: 'rgba(56, 189, 248, 0.16)' }]}>
-                <Text style={styles.emblemIcon}>🪐</Text>
-              </View>
+              <Image source={SUBJECT_ASTRONOMY} style={styles.emblemSprite} resizeMode="contain" />
             </View>
             <View style={styles.cardBottom}>
               <Text style={styles.cardTitle}>Solar System</Text>
@@ -85,9 +87,7 @@ export default function HomeScreen({ navigation }: any) {
           >
             <SubjectPill subject="anatomy" />
             <View style={styles.emblemArea}>
-              <View style={[styles.emblemGlow, { backgroundColor: 'rgba(255, 107, 107, 0.16)' }]}>
-                <Text style={styles.emblemIcon}>🫀</Text>
-              </View>
+              <Image source={SUBJECT_ANATOMY} style={styles.emblemSprite} resizeMode="contain" />
             </View>
             <View style={styles.cardBottom}>
               <Text style={styles.cardTitle}>Human Anatomy</Text>
@@ -128,9 +128,7 @@ export default function HomeScreen({ navigation }: any) {
           >
             <SubjectPill subject="chemistry" />
             <View style={styles.emblemArea}>
-              <View style={[styles.emblemGlow, { backgroundColor: 'rgba(52, 211, 153, 0.16)' }]}>
-                <Text style={styles.emblemIcon}>⚛️</Text>
-              </View>
+              <Image source={SUBJECT_CHEMISTRY} style={styles.emblemSprite} resizeMode="contain" />
             </View>
             <View style={styles.cardBottom}>
               <Text style={styles.cardTitle}>Periodic Table</Text>
@@ -209,19 +207,11 @@ const styles = StyleSheet.create({
   emblemArea: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: SPACING.lg,
+    paddingVertical: SPACING.md,
   },
-  emblemGlow: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-  },
-  emblemIcon: {
-    fontSize: 54,
+  emblemSprite: {
+    width: 124,
+    height: 124,
   },
   cardBottom: {
     gap: SPACING.sm,

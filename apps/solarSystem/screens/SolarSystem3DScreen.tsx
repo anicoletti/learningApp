@@ -1,5 +1,5 @@
 import React, { useRef, useState, useMemo, Suspense, useEffect } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, Image, Platform } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, Image, Platform, ScrollView } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Stars, useTexture, Html } from '@react-three/drei';
 import { AdditiveBlending, DoubleSide, RingGeometry, Vector3 } from 'three';
@@ -254,7 +254,12 @@ export default function SolarSystem3DScreen({ navigation }: { navigation?: any }
     <View style={styles.container}>
       {/* Compact Camera & Display Toolbar */}
       <View style={styles.toolbarWrap}>
-        <View style={styles.toolbar}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.toolbarScroll}
+          contentContainerStyle={styles.toolbar}
+        >
           {(['overview', 'inner', 'outer'] as CameraPreset[]).map((key) => (
             <TouchableOpacity
               key={key}
@@ -274,10 +279,10 @@ export default function SolarSystem3DScreen({ navigation }: { navigation?: any }
             onPress={() => setShowLabels((l) => !l)}
           >
             <Text style={[styles.toolText, showLabels && styles.toolTextActive]}>
-              Labels: {showLabels ? 'On' : 'Off'}
+              Labels
             </Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       </View>
 
       <View style={styles.canvasContainer}>
@@ -364,18 +369,22 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderSubtle,
     paddingVertical: SPACING.xs + 2,
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: SPACING.sm,
     alignItems: 'center',
+  },
+  toolbarScroll: {
+    maxWidth: '100%',
+    flexGrow: 0,
   },
   toolbar: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
+    flexWrap: 'nowrap',
+    alignItems: 'center',
     gap: SPACING.xs + 2,
   },
   toolBtn: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: RADII.pill,
     backgroundColor: COLORS.bgSurfaceElevated,
     borderWidth: 1,
@@ -385,7 +394,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.astronomy,
     borderColor: COLORS.astronomy,
   },
-  toolText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '800' },
+  toolText: { color: COLORS.textSecondary, fontSize: 11, fontWeight: '800' },
   toolTextActive: { color: COLORS.textInverse },
   canvasContainer: { flex: 1, width: '100%', position: 'relative' },
   inspectCard: {

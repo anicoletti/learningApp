@@ -112,5 +112,27 @@ describe('core-logic progress & gamification engine', () => {
     map.set(PROGRESS_STORAGE_KEY, '{not-valid-json');
     const recovered = loadProgressFromStorage(mockStorage);
     assert.equal(getTotalStars(recovered), 0);
+    assert.equal(recovered.planetViewMode, '2d');
+  });
+
+  it('persists and restores preferred planet 2D/3D view mode safely', () => {
+    const map = new Map<string, string>();
+    const mockStorage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+    };
+
+    const def = createDefaultProgress();
+    assert.equal(def.planetViewMode, '2d');
+
+    saveProgressToStorage({ ...def, planetViewMode: '3d' }, mockStorage);
+    const loaded3d = loadProgressFromStorage(mockStorage);
+    assert.equal(loaded3d.planetViewMode, '3d');
+
+    // Invalid value falls back cleanly to '2d'
+    map.set(PROGRESS_STORAGE_KEY, JSON.stringify({ planetViewMode: 'invalid' }));
+    assert.equal(loadProgressFromStorage(mockStorage).planetViewMode, '2d');
   });
 });

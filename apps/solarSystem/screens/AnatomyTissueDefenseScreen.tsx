@@ -6,6 +6,7 @@ import { useProgressStore } from 'core-logic';
 
 interface EnemyContainer extends Phaser.GameObjects.Container {
   hp: number;
+  speed: number;
   body: Phaser.Physics.Arcade.Body;
 }
 
@@ -190,11 +191,12 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
         c.add(g);
         c.setSize(32, 32);
         this.physics.add.existing(c);
-        c.body.setCircle(16, -16, -16);
-        c.body.setVelocityX(72 + currentDefeated * 2.2);
         c.hp = 30;
+        c.speed = 72 + currentDefeated * 2.2;
         this.tweens.add({ targets: c, angle: 360, duration: 4800, repeat: -1 });
         this.enemies.add(c);
+        c.body.setCircle(16, -16, -16);
+        c.body.setVelocityX(c.speed);
       }
 
       placeTower(pointer: Phaser.Input.Pointer) {
@@ -303,6 +305,10 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
               this.spawnTimer.paused = true;
               setStatus('lost');
             }
+            return;
+          }
+          if (e.body && Math.abs(e.body.velocity.x) < e.speed * 0.45 && !e.body.touching.right) {
+            e.body.setVelocityX(e.speed);
           }
         });
 
@@ -322,8 +328,8 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
             if (target) {
               const bullet = this.add.circle(tower.x, tower.y, 6, 0xfbbf24).setStrokeStyle(2, 0xffffff);
               this.physics.add.existing(bullet);
-              this.physics.moveToObject(bullet, target, 340);
               this.bullets.add(bullet);
+              this.physics.moveToObject(bullet, target, 340);
               tower.lastFired = time + 720;
             }
           }

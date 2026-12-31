@@ -29,6 +29,7 @@ export interface ProgressSnapshot {
   streakDays: number;
   lastActiveDate: string | null;
   lastActivity: LastActivity | null;
+  planetViewMode: '2d' | '3d';
 }
 
 export function createDefaultProgress(): ProgressSnapshot {
@@ -42,6 +43,7 @@ export function createDefaultProgress(): ProgressSnapshot {
     streakDays: 0,
     lastActiveDate: null,
     lastActivity: null,
+    planetViewMode: '2d',
   };
 }
 
@@ -290,6 +292,7 @@ export function loadProgressFromStorage(storage: StorageLike | null = getDefault
       anatomyStars: parsed.anatomyStars && typeof parsed.anatomyStars === 'object' ? parsed.anatomyStars : {},
       levelStars: parsed.levelStars && typeof parsed.levelStars === 'object' ? parsed.levelStars : {},
       quizHistory: Array.isArray(parsed.quizHistory) ? parsed.quizHistory : [],
+      planetViewMode: parsed.planetViewMode === '3d' ? '3d' : '2d',
     };
   } catch {
     return fallback;
