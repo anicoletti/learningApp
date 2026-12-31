@@ -1,26 +1,11 @@
-import React, { useRef, Suspense } from 'react';
+import React, { useRef, useMemo, useEffect, Suspense } from 'react';
 import { View, Text, StyleSheet, Platform, Image } from 'react-native';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Stars, useTexture } from '@react-three/drei';
-import { DoubleSide } from 'three';
+import { AdditiveBlending, DoubleSide, RingGeometry, Vector3 } from 'three';
 import { COLORS, RADII } from 'shared-ui';
 import { planets } from '../data/planets';
-
-const resolveUri = (asset: any): string =>
-  typeof asset === 'string' ? asset : asset?.uri || asset?.default || String(asset);
-
-const PLANET_TEXTURES: Record<string, string> = {
-  sun: resolveUri(require('../assets/planets/sun_detailed.png')),
-  mercury: resolveUri(require('../assets/planets/mercury.png')),
-  venus: resolveUri(require('../assets/planets/venus.png')),
-  earth: resolveUri(require('../assets/planets/earth.png')),
-  mars: resolveUri(require('../assets/planets/mars.png')),
-  jupiter: resolveUri(require('../assets/planets/jupiter.png')),
-  saturn: resolveUri(require('../assets/planets/saturn.png')),
-  uranus: resolveUri(require('../assets/planets/uranus.png')),
-  neptune: resolveUri(require('../assets/planets/neptune.png')),
-  pluto: resolveUri(require('../assets/planets/pluto.png')),
-};
+import { EQUIRECTANGULAR_TEXTURES, SATURN_RING_TEXTURE } from '../data/planetTextures';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -48,39 +33,72 @@ class ViewerErrorBoundary extends React.Component<
   }
 }
 
+const SaturnSpinRing = () => {
+  const texture = useTexture(SATURN_RING_TEXTURE);
+  const geo = useMemo(() => {
+    const inner = 1.85;
+    const outer = 3.1;
+    const g = new RingGeometry(inner, outer, 96);
+    const pos = g.attributes.position;
+    const uv = g.attributes.uv;
+    const v3 = new Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v3.fromBufferAttribute(pos, i);
+      const u = Math.max(0, Math.min(1, (v3.length() - inner) / (outer - inner)));
+      uv.setXY(i, u, 0.5);
+    }
+    return g;
+  }, []);
+
+  useEffect(() => () => geo.dispose(), [geo]);
+
+  return (
+    <mesh geometry={geo} rotation={[Math.PI / 2.25, 0, 0]}>
+      <meshBasicMaterial map={texture} transparent opacity={0.92} side={DoubleSide} />
+    </mesh>
+  );
+};
+
 const SpinningPlanet = ({ planetId }: { planetId: string }) => {
   const groupRef = useRef<any>(null);
-  const textureUrl = PLANET_TEXTURES[planetId] || PLANET_TEXTURES.mars;
+  const textureUrl = EQUIRECTANGULAR_TEXTURES[planetId] || EQUIRECTANGULAR_TEXTURES.mars;
   const texture = useTexture(textureUrl);
   const isSun = planetId === 'sun';
-  const tiltZ = planetId === 'uranus' ? Math.PI / 2.1 : 0.14;
+  const tiltZ = planetId === 'uranus' ? Math.PI / 2.1 : planetId === 'saturn' ? 0.34 : 0.14;
 
   useFrame((_state, delta) => {
     if (groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.35;
+      groupRef.current.rotation.y += delta * 0.32;
     }
   });
 
   return (
     <group ref={groupRef} rotation={[0, 0, tiltZ]}>
       <mesh>
-        <sphereGeometry args={[1.5, 48, 48]} />
+        <sphereGeometry args={[1.5, 56, 56]} />
         {isSun ? (
           <meshBasicMaterial map={texture} />
         ) : (
-          <meshStandardMaterial map={texture} roughness={0.65} metalness={0.08} />
+          <meshStandardMaterial map={texture} roughness={0.62} metalness={0.04} />
         )}
       </mesh>
-      {planetId === 'saturn' ? (
-        <mesh rotation={[Math.PI / 2.2, 0, 0]}>
-          <ringGeometry args={[1.9, 2.95, 64]} />
-          <meshBasicMaterial color="#E9C46A" transparent opacity={0.68} side={DoubleSide} />
+      {isSun ? (
+        <mesh>
+          <sphereGeometry args={[1.76, 32, 32]} />
+          <meshBasicMaterial
+            color="#FBBF24"
+            transparent
+            opacity={0.2}
+            blending={AdditiveBlending}
+            depthWrite={false}
+          />
         </mesh>
       ) : null}
+      {planetId === 'saturn' ? <SaturnSpinRing /> : null}
       {planetId === 'uranus' ? (
         <mesh rotation={[Math.PI / 2, 0.2, 0]}>
           <ringGeometry args={[1.78, 2.04, 64]} />
-          <meshBasicMaterial color="#7DD3FC" transparent opacity={0.35} side={DoubleSide} />
+          <meshBasicMaterial color="#7DD3FC" transparent opacity={0.42} side={DoubleSide} />
         </mesh>
       ) : null}
     </group>
@@ -112,15 +130,16 @@ export default function Planet3DViewer({ planetId }: Planet3DViewerProps) {
   return (
     <ViewerErrorBoundary fallback={fallbackView}>
       <View style={styles.canvasWrap}>
-        <Canvas camera={{ position: [0, 0.6, 4.9], fov: 42 }}>
+        <Canvas camera={{ position: [0, 0.6, planetId === 'saturn' ? 6.0 : 4.8], fov: 42 }}>
           <color attach="background" args={['#060918']} />
-          <ambientLight intensity={planetId === 'sun' ? 1.2 : 0.48} />
-          <directionalLight position={[5, 3, 5]} intensity={1.8} color="#FFF8E7" />
-          <pointLight position={[-4, -2, -3]} intensity={0.45} color="#7DD3FC" />
+          <ambientLight intensity={planetId === 'sun' ? 1.2 : 0.85} />
+          <hemisphereLight args={['#E0F2FE', '#1E293B', 0.45]} />
+          <directionalLight position={[5, 3, 5]} intensity={1.9} color="#FFF8E7" />
+          <pointLight position={[-4, -2, -3]} intensity={0.4} color="#7DD3FC" />
           <Suspense fallback={null}>
             <Stars radius={40} depth={20} count={900} factor={2.5} saturation={0} fade speed={0.5} />
             <SpinningPlanet planetId={planetId} />
-            <OrbitControls enablePan={false} minDistance={2.8} maxDistance={8.5} enableZoom={true} />
+            <OrbitControls enablePan={false} minDistance={2.8} maxDistance={9.5} enableZoom={true} />
           </Suspense>
         </Canvas>
         <Text style={styles.caption}>Drag to spin • Scroll to zoom</Text>
@@ -132,7 +151,7 @@ export default function Planet3DViewer({ planetId }: Planet3DViewerProps) {
 const styles = StyleSheet.create({
   canvasWrap: {
     width: '100%',
-    height: 250,
+    height: 255,
     borderRadius: RADII.lg,
     overflow: 'hidden',
     backgroundColor: '#060918',
@@ -153,7 +172,7 @@ const styles = StyleSheet.create({
   },
   fallbackBox: {
     width: '100%',
-    height: 250,
+    height: 255,
     borderRadius: RADII.lg,
     backgroundColor: COLORS.bgDeep,
     borderWidth: 1,
@@ -164,8 +183,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   fallbackImage: {
-    width: 150,
-    height: 150,
+    width: 155,
+    height: 155,
   },
   fallbackText: {
     color: COLORS.textMuted,

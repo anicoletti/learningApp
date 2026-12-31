@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { COLORS, RADII, SPACING } from 'shared-ui';
 import { useProgressStore } from 'core-logic';
 
-interface EnemyArc extends Phaser.GameObjects.Arc {
+interface EnemyContainer extends Phaser.GameObjects.Container {
   hp: number;
   body: Phaser.Physics.Arcade.Body;
 }
@@ -13,6 +13,7 @@ interface TowerObject extends Phaser.GameObjects.Shape {
   towerType: 'epi' | 'muscle';
   hp?: number;
   lastFired?: number;
+  visual?: Phaser.GameObjects.Graphics;
 }
 
 interface NativeEnemy {
@@ -37,7 +38,6 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
   const [selectedTower, setSelectedTower] = useState<'muscle' | 'epi'>('muscle');
   const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing');
 
-  // Native fallback state (6-column grid: top row, path row, bottom row)
   const [nativeMuscles, setNativeMuscles] = useState<string[]>([]);
   const [nativeWalls, setNativeWalls] = useState<Record<number, number>>({});
   const [nativeEnemies, setNativeEnemies] = useState<NativeEnemy[]>([]);
@@ -61,7 +61,6 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
     setRunKey((k) => k + 1);
   };
 
-  // Web Phaser game loop
   useEffect(() => {
     if (Platform.OS !== 'web') return;
 
@@ -71,39 +70,85 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
     let ended = false;
 
     class DefenseScene extends Phaser.Scene {
-      pathY = 260;
+      pathY = 264;
       enemies!: Phaser.Physics.Arcade.Group;
       bullets!: Phaser.Physics.Arcade.Group;
       towers!: Phaser.Physics.Arcade.Group;
       spawnTimer!: Phaser.Time.TimerEvent;
+      plasmaDots: Phaser.GameObjects.Arc[] = [];
 
       constructor() {
         super('DefenseScene');
       }
 
       create() {
+        // Outer bio-lab frame
+        const bg = this.add.graphics();
+        bg.fillStyle(0x0f1a38, 1);
+        bg.fillRoundedRect(14, 14, 832, 492, 20);
+        bg.lineStyle(2, 0x38bdf8, 0.3);
+        bg.strokeRoundedRect(14, 14, 832, 492, 20);
+
+        // Faint bio grid
+        const grid = this.add.graphics();
+        grid.lineStyle(1, 0x38bdf8, 0.06);
+        for (let gx = 46; gx < 840; gx += 40) {
+          grid.beginPath();
+          grid.moveTo(gx, 52);
+          grid.lineTo(gx, 496);
+          grid.strokePath();
+        }
+        for (let gy = 52; gy < 500; gy += 40) {
+          grid.beginPath();
+          grid.moveTo(22, gy);
+          grid.lineTo(838, gy);
+          grid.strokePath();
+        }
+
         this.add
-          .text(400, 32, 'Tap off the path to place Muscle Shooters (20 ATP), or on the path for Epithelial Walls (10 ATP).', {
-            fontSize: '14px',
+          .text(430, 38, 'Click off the vessel to place Muscle Turrets (20 ATP), or inside the vessel for Epithelial Walls (10 ATP)', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '13px',
             color: '#C7D2FE',
           })
           .setOrigin(0.5);
 
-        // Tissue blood-vessel path
-        this.add.rectangle(400, this.pathY, 760, 74, 0x1e293b).setStrokeStyle(2, 0x38bdf8, 0.35);
-        this.add
-          .text(60, this.pathY - 56, 'PATHOGENS →', { fontSize: '12px', color: '#4ADE80', fontStyle: 'bold' });
+        // Layered blood-vessel walls
+        const vessel = this.add.graphics();
+        vessel.fillStyle(0x450a1a, 0.85);
+        vessel.fillRoundedRect(24, this.pathY - 52, 770, 104, 24);
+        vessel.fillStyle(0x7f1d1d, 0.45);
+        vessel.fillRoundedRect(24, this.pathY - 40, 770, 80, 16);
+        vessel.lineStyle(3, 0xff6b6b, 0.55);
+        vessel.strokeRoundedRect(24, this.pathY - 46, 770, 92, 20);
 
-        // Body Core at right edge
-        this.add.rectangle(770, this.pathY, 44, 150, 0xff6b6b, 0.9).setStrokeStyle(3, 0xffffff);
+        // Flowing plasma particles
+        for (let i = 0; i < 14; i++) {
+          const dot = this.add.circle(40 + i * 56, this.pathY + ((i % 3) - 1) * 20, 4, 0xfca5a5, 0.25);
+          this.plasmaDots.push(dot);
+        }
+
+        this.add.text(42, this.pathY - 68, 'PATHOGENS ENTERING →', {
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          fontSize: '11px',
+          color: '#4ADE80',
+          fontStyle: 'bold',
+        });
+
+        // Pulsing Body Core Shield Cell at right edge
+        const coreGlow = this.add.circle(802, this.pathY, 54, 0x38bdf8, 0.14);
+        this.tweens.add({ targets: coreGlow, scale: 1.15, alpha: 0.28, duration: 950, yoyo: true, repeat: -1 });
+        const core = this.add.circle(802, this.pathY, 34, 0xff6b6b, 0.92).setStrokeStyle(4, 0xfde68a);
+        this.add.circle(802, this.pathY, 18, 0xffffff, 0.35);
         this.add
-          .text(770, this.pathY - 96, 'BODY\nCORE', {
-            fontSize: '12px',
-            color: '#FF6B6B',
+          .text(802, this.pathY - 72, 'BODY CORE', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '11px',
+            color: '#FDE68A',
             fontStyle: 'bold',
-            align: 'center',
           })
           .setOrigin(0.5);
+        core.setDepth(5);
 
         this.enemies = this.physics.add.group();
         this.bullets = this.physics.add.group();
@@ -120,54 +165,93 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
         this.physics.add.overlap(this.bullets, this.enemies, this.hitEnemy as any, undefined, this);
         this.physics.add.collider(this.enemies, this.towers, this.hitTower as any, undefined, this);
 
-        // Spawn first pathogen early so action begins promptly
         this.spawnEnemy();
       }
 
       spawnEnemy() {
         if (ended) return;
-        const enemy = this.add.circle(20, this.pathY, 16, 0x4ade80) as unknown as EnemyArc;
-        enemy.setStrokeStyle(2, 0x0b1026);
-        this.physics.add.existing(enemy);
-        enemy.body.setVelocityX(68 + currentDefeated * 2);
-        enemy.hp = 30;
-        this.enemies.add(enemy);
+        const c = this.add.container(36, this.pathY + Phaser.Math.Between(-16, 16)) as EnemyContainer;
+        const g = this.add.graphics();
+        g.fillStyle(0x22c55e, 1);
+        g.fillCircle(0, 0, 15);
+        g.lineStyle(2, 0x052e16);
+        g.strokeCircle(0, 0, 15);
+        for (let a = 0; a < 8; a++) {
+          const ang = (a / 8) * Math.PI * 2;
+          g.lineStyle(3, 0x4ade80);
+          g.beginPath();
+          g.moveTo(Math.cos(ang) * 14, Math.sin(ang) * 14);
+          g.lineTo(Math.cos(ang) * 20, Math.sin(ang) * 20);
+          g.strokePath();
+        }
+        g.fillStyle(0x052e16);
+        g.fillCircle(-5, -3, 2.5);
+        g.fillCircle(5, -3, 2.5);
+        c.add(g);
+        c.setSize(32, 32);
+        this.physics.add.existing(c);
+        c.body.setCircle(16, -16, -16);
+        c.body.setVelocityX(72 + currentDefeated * 2.2);
+        c.hp = 30;
+        this.tweens.add({ targets: c, angle: 360, duration: 4800, repeat: -1 });
+        this.enemies.add(c);
       }
 
       placeTower(pointer: Phaser.Input.Pointer) {
         if (ended) return;
-        if (pointer.x > 730 || pointer.y < 60 || pointer.y > 480) return;
+        if (pointer.x < 40 || pointer.x > 755 || pointer.y < 68 || pointer.y > 475) return;
 
-        const isPath = Math.abs(pointer.y - this.pathY) < 42;
+        const isPath = Math.abs(pointer.y - this.pathY) < 48;
         const choice = selectedTowerRef.current;
 
         if (choice === 'epi' && isPath && currentAtp >= 10) {
           currentAtp -= 10;
           setAtp(currentAtp);
-          const wall = this.add.rectangle(pointer.x, this.pathY, 22, 68, 0x38bdf8) as unknown as TowerObject;
-          wall.setStrokeStyle(2, 0xffffff);
+          const wall = this.add.rectangle(pointer.x, this.pathY, 26, 76, 0x38bdf8, 0.3) as unknown as TowerObject;
+          wall.setStrokeStyle(3, 0x7dd3fc);
           this.physics.add.existing(wall, true);
           wall.hp = 90;
           wall.towerType = 'epi';
+          const hex = this.add.graphics();
+          hex.fillStyle(0x0284c7, 0.78);
+          hex.fillRoundedRect(pointer.x - 11, this.pathY - 36, 22, 22, 6);
+          hex.fillRoundedRect(pointer.x - 11, this.pathY - 11, 22, 22, 6);
+          hex.fillRoundedRect(pointer.x - 11, this.pathY + 14, 22, 22, 6);
+          wall.visual = hex;
           this.towers.add(wall);
         } else if (choice === 'muscle' && !isPath && currentAtp >= 20) {
           currentAtp -= 20;
           setAtp(currentAtp);
-          const tower = this.add.circle(pointer.x, pointer.y, 20, 0xff6b6b) as unknown as TowerObject;
-          tower.setStrokeStyle(2, 0xffffff);
+          // Subtle targeting range ring
+          this.add.circle(pointer.x, pointer.y, 170, 0xff6b6b, 0.04).setStrokeStyle(1, 0xff6b6b, 0.16);
+          const tower = this.add.circle(pointer.x, pointer.y, 20, 0xe11d48) as unknown as TowerObject;
+          tower.setStrokeStyle(3, 0xfda4af);
           this.physics.add.existing(tower, true);
           tower.towerType = 'muscle';
           tower.lastFired = 0;
+          const stripe = this.add.graphics();
+          stripe.lineStyle(2.5, 0xfecdd3, 0.85);
+          stripe.beginPath();
+          stripe.moveTo(pointer.x - 11, pointer.y - 6);
+          stripe.lineTo(pointer.x + 11, pointer.y - 6);
+          stripe.moveTo(pointer.x - 12, pointer.y);
+          stripe.lineTo(pointer.x + 12, pointer.y);
+          stripe.moveTo(pointer.x - 11, pointer.y + 6);
+          stripe.lineTo(pointer.x + 11, pointer.y + 6);
+          stripe.strokePath();
+          tower.visual = stripe;
           this.towers.add(tower);
         }
       }
 
       hitEnemy(bullet: Phaser.GameObjects.GameObject, enemyObj: Phaser.GameObjects.GameObject) {
         if (ended) return;
-        const enemy = enemyObj as EnemyArc;
+        const enemy = enemyObj as EnemyContainer;
         bullet.destroy();
         enemy.hp -= 15;
         if (enemy.hp <= 0) {
+          const pop = this.add.circle(enemy.x, enemy.y, 18, 0x4ade80, 0.6);
+          this.tweens.add({ targets: pop, scale: 2.1, alpha: 0, duration: 220, onComplete: () => pop.destroy() });
           enemy.destroy();
           currentAtp += 10;
           currentDefeated += 1;
@@ -186,28 +270,34 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
         const tower = towerObj as TowerObject;
         if (tower.towerType === 'epi' && tower.hp !== undefined) {
           tower.hp -= 1.2;
-          if (tower.hp <= 0) tower.destroy();
+          if (tower.hp <= 0) {
+            tower.visual?.destroy();
+            tower.destroy();
+          }
         }
       }
 
-      update(time: number) {
+      update(time: number, delta: number) {
         if (ended) return;
 
-        // Destroy offscreen bullets
-        this.bullets.getChildren().slice().forEach((child) => {
-          const b = child as Phaser.GameObjects.Arc;
-          if (b.x < -20 || b.x > 820 || b.y < -20 || b.y > 540) {
-            b.destroy();
-          }
+        const dt = delta / 1000;
+        this.plasmaDots.forEach((dot) => {
+          dot.x += dt * 42;
+          if (dot.x > 780) dot.x = 34;
         });
 
-        // Check pathogens reaching Body Core
+        this.bullets.getChildren().slice().forEach((child) => {
+          const b = child as Phaser.GameObjects.Arc;
+          if (b.x < -20 || b.x > 880 || b.y < -20 || b.y > 540) b.destroy();
+        });
+
         this.enemies.getChildren().slice().forEach((child) => {
-          const e = child as EnemyArc;
-          if (e.x >= 752) {
+          const e = child as EnemyContainer;
+          if (e.x >= 775) {
             e.destroy();
             currentHealth = Math.max(0, currentHealth - 1);
             setHealth(currentHealth);
+            this.cameras.main.shake(120, 0.008);
             if (currentHealth <= 0) {
               ended = true;
               this.spawnTimer.paused = true;
@@ -216,14 +306,13 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
           }
         });
 
-        // Muscle towers auto-fire
         this.towers.getChildren().forEach((child) => {
           const tower = child as TowerObject;
           if (tower.towerType === 'muscle' && time > (tower.lastFired ?? 0)) {
-            let target: EnemyArc | null = null;
+            let target: EnemyContainer | null = null;
             let minDist = 230;
             this.enemies.getChildren().forEach((enemyChild) => {
-              const enemy = enemyChild as EnemyArc;
+              const enemy = enemyChild as EnemyContainer;
               const dist = Phaser.Math.Distance.Between(tower.x, tower.y, enemy.x, enemy.y);
               if (dist < minDist) {
                 minDist = dist;
@@ -231,11 +320,11 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
               }
             });
             if (target) {
-              const bullet = this.add.circle(tower.x, tower.y, 6, 0xfbbf24);
+              const bullet = this.add.circle(tower.x, tower.y, 6, 0xfbbf24).setStrokeStyle(2, 0xffffff);
               this.physics.add.existing(bullet);
-              this.physics.moveToObject(bullet, target, 330);
+              this.physics.moveToObject(bullet, target, 340);
               this.bullets.add(bullet);
-              tower.lastFired = time + 750;
+              tower.lastFired = time + 720;
             }
           }
         });
@@ -244,7 +333,7 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
 
     const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
-      width: 800,
+      width: 860,
       height: 520,
       parent: 'phaser-tissue-container',
       backgroundColor: COLORS.bgPrimary,
@@ -265,7 +354,6 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
     };
   }, [runKey, recordAnatomyWeek]);
 
-  // Native Android interactive 6-column grid loop
   useEffect(() => {
     if (Platform.OS === 'web' || status !== 'playing') return;
 
@@ -275,8 +363,6 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
 
       setNativeEnemies((prevEnemies) => {
         let nextEnemies = prevEnemies.map((e) => ({ ...e }));
-
-        // Muscle towers shoot enemies within 1 column
         const muscleCols = nativeMuscles.map((k) => Number(k.split('-')[1]));
         let killedNow = 0;
 
@@ -284,14 +370,11 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
           const idx = nextEnemies.findIndex((e) => Math.abs(e.col - col) <= 1 && e.hp > 0);
           if (idx !== -1) {
             nextEnemies[idx].hp -= 1;
-            if (nextEnemies[idx].hp <= 0) {
-              killedNow += 1;
-            }
+            if (nextEnemies[idx].hp <= 0) killedNow += 1;
           }
         });
 
         nextEnemies = nextEnemies.filter((e) => e.hp > 0);
-
         if (killedNow > 0) {
           setAtp((a) => a + killedNow * 10);
           setDefeated((d) => {
@@ -304,12 +387,10 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
           });
         }
 
-        // Advance enemies every 3 ticks
         if (tick % 3 === 0) {
           let leaks = 0;
           const nextWalls = { ...nativeWalls };
           let wallChanged = false;
-
           nextEnemies = nextEnemies.filter((e) => {
             const nextCol = e.col + 1;
             if (nextWalls[nextCol] && nextWalls[nextCol] > 0) {
@@ -325,7 +406,6 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
             }
             return true;
           });
-
           if (wallChanged) setNativeWalls(nextWalls);
           if (leaks > 0) {
             setHealth((h) => {
@@ -336,11 +416,9 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
           }
         }
 
-        // Spawn a new pathogen every 5 ticks
         if (tick % 5 === 1) {
           nextEnemies.push({ id: nextEnemyIdRef.current++, col: 0, hp: 3 });
         }
-
         return nextEnemies;
       });
     }, 400);
@@ -363,32 +441,34 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
 
   return (
     <View style={styles.container}>
-      <View style={styles.hudBar}>
-        <View style={styles.statsRow}>
-          <Text style={styles.atpBadge}>⚡ ATP: {atp}</Text>
-          <Text style={styles.statText}>
-            🦠 Defeated: {defeated}/{WIN_DEFEATED}
-          </Text>
-          <Text style={styles.statText}>
-            ❤️ Health: {health}/{MAX_HEALTH}
-          </Text>
-        </View>
-        <View style={styles.toolsRow}>
-          <TouchableOpacity
-            style={[styles.towerPill, styles.musclePill, selectedTower === 'muscle' && styles.towerSelected]}
-            onPress={() => setSelectedTower('muscle')}
-          >
-            <Text style={styles.towerPillText}>💪 Muscle (20)</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.towerPill, styles.epiPill, selectedTower === 'epi' && styles.towerSelected]}
-            onPress={() => setSelectedTower('epi')}
-          >
-            <Text style={styles.towerPillText}>🛡️ Epithelial Wall (10)</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
-            <Text style={styles.resetBtnText}>↺ Reset</Text>
-          </TouchableOpacity>
+      <View style={styles.hudOuter}>
+        <View style={styles.hudCard}>
+          <View style={styles.statsRow}>
+            <Text style={styles.atpBadge}>⚡ ATP: {atp}</Text>
+            <Text style={styles.statText}>
+              🦠 {defeated}/{WIN_DEFEATED}
+            </Text>
+            <Text style={styles.statText}>
+              ❤️ {health}/{MAX_HEALTH}
+            </Text>
+          </View>
+          <View style={styles.toolsRow}>
+            <TouchableOpacity
+              style={[styles.towerPill, styles.musclePill, selectedTower === 'muscle' && styles.towerSelected]}
+              onPress={() => setSelectedTower('muscle')}
+            >
+              <Text style={styles.towerPillText}>💪 Muscle (20)</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.towerPill, styles.epiPill, selectedTower === 'epi' && styles.towerSelected]}
+              onPress={() => setSelectedTower('epi')}
+            >
+              <Text style={styles.towerPillText}>🛡️ Epithelial (10)</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
+              <Text style={styles.resetBtnText}>↺ Reset</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -404,9 +484,8 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
             <Text style={styles.nativeHint}>
               {selectedTower === 'muscle'
                 ? 'Tap a top or bottom tile to place a Muscle shooter (20 ATP).'
-                : 'Tap a middle lane tile to build an Epithelial wall (10 ATP).'}
+                : 'Tap a vessel tile to build an Epithelial wall (10 ATP).'}
             </Text>
-
             <View style={styles.gridRow}>
               {Array.from({ length: GRID_COLS }).map((_, col) => {
                 const key = `top-${col}`;
@@ -422,7 +501,6 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
                 );
               })}
             </View>
-
             <View style={styles.gridRow}>
               {Array.from({ length: GRID_COLS }).map((_, col) => {
                 const wallHp = nativeWalls[col] ?? 0;
@@ -440,7 +518,6 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
                 );
               })}
             </View>
-
             <View style={styles.gridRow}>
               {Array.from({ length: GRID_COLS }).map((_, col) => {
                 const key = `bot-${col}`;
@@ -494,21 +571,34 @@ const AnatomyTissueDefenseScreen = ({ navigation }: { navigation?: any }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgPrimary },
-  hudBar: {
+  hudOuter: {
+    width: '100%',
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+    alignItems: 'center',
+  },
+  hudCard: {
+    maxWidth: 960,
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
     backgroundColor: COLORS.bgSurface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderSubtle,
-    gap: SPACING.sm,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
   },
-  statsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.lg },
-  atpBadge: { color: COLORS.gold, fontSize: 15, fontWeight: '900' },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.md },
+  atpBadge: { color: COLORS.gold, fontSize: 14, fontWeight: '900' },
   statText: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '800' },
-  toolsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
+  toolsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.xs + 2 },
   towerPill: {
     paddingHorizontal: SPACING.md,
-    paddingVertical: 7,
+    paddingVertical: 6,
     borderRadius: RADII.pill,
     borderWidth: 2,
     borderColor: 'transparent',
@@ -516,30 +606,26 @@ const styles = StyleSheet.create({
   musclePill: { backgroundColor: 'rgba(255, 107, 107, 0.25)' },
   epiPill: { backgroundColor: 'rgba(56, 189, 248, 0.25)' },
   towerSelected: { borderColor: '#FFFFFF' },
-  towerPillText: { color: COLORS.textPrimary, fontSize: 13, fontWeight: '800' },
+  towerPillText: { color: COLORS.textPrimary, fontSize: 12, fontWeight: '800' },
   resetBtn: {
     paddingHorizontal: SPACING.md,
-    paddingVertical: 7,
+    paddingVertical: 6,
     borderRadius: RADII.pill,
     backgroundColor: COLORS.bgSurfaceElevated,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
-    marginLeft: 'auto',
   },
-  resetBtnText: { color: COLORS.textSecondary, fontSize: 13, fontWeight: '700' },
+  resetBtnText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '700' },
   canvasContainer: {
     flex: 1,
     width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
   },
-  nativeArena: {
-    width: '100%',
-    maxWidth: 520,
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
+  nativeArena: { width: '100%', maxWidth: 520, padding: SPACING.lg, gap: SPACING.md },
   nativeHint: { color: COLORS.textSecondary, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   gridRow: { flexDirection: 'row', gap: 6 },
   gridCell: {
@@ -552,7 +638,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  pathCell: { backgroundColor: '#1E293B', borderColor: 'rgba(56, 189, 248, 0.4)' },
+  pathCell: { backgroundColor: '#450A1A', borderColor: 'rgba(255, 107, 107, 0.45)' },
   muscleCell: { backgroundColor: 'rgba(255, 107, 107, 0.35)', borderColor: COLORS.anatomy },
   wallCell: { backgroundColor: 'rgba(56, 189, 248, 0.4)', borderColor: COLORS.astronomy },
   cellGlyph: { fontSize: 20, color: COLORS.textMuted },

@@ -48,3 +48,7 @@ learningApps/
    ```bash
    npm run build
    ```
+
+## Media & Texture Attribution
+- 2:1 equirectangular 3D planetary textures in `apps/solarSystem/assets/textures/` are adapted from [Solar System Scope](https://www.solarsystemscope.com/textures/) (CC-BY 4.0), based on NASA elevation and imagery data.
+- Space mission photos in `PlanetDetailScreen.tsx` are served from the public NASA Image and Video Library (`images-assets.nasa.gov`).
