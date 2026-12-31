@@ -1,7 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   ELEMENTS,
+  ALL_ELEMENTS,
+  ELEMENT_FAMILIES,
   ELEMENT_WORDS,
   FAMILY_SORT_CHALLENGES,
   ATOM_TARGETS,
@@ -10,9 +15,13 @@ import {
   matchesAtomTarget,
   evaluateLabBeaker,
   getElementBySymbol,
+  getPeriodicTableGrid,
 } from '../data/elementsData.ts';
 import { ANATOMY_WEEKS } from '../data/anatomyData.ts';
 import { ANATOMY_ARCADE_GAMES } from '../data/anatomyArcadeData.ts';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const appRoot = path.resolve(__dirname, '..');
 
 describe('chemistry data, rules, and Anatomy Weeks 5-12 arcade games', () => {
   it('defines unique valid elements and word-spelling puzzles from real symbols', () => {
@@ -41,6 +50,52 @@ describe('chemistry data, rules, and Anatomy Weeks 5-12 arcade games', () => {
       const el = getElementBySymbol(item.symbol);
       assert.ok(el, `Missing sort element: ${item.symbol}`);
       assert.equal(el.family, item.family, `Mismatched family for ${item.symbol}`);
+    }
+  });
+
+  it('defines all 118 IUPAC elements with unique symbols, valid families, and fun names', () => {
+    assert.equal(ALL_ELEMENTS.length, 118);
+    const seenSymbols = new Set<string>();
+    ALL_ELEMENTS.forEach((el, idx) => {
+      assert.equal(el.atomicNumber, idx + 1, `Expected atomicNumber ${idx + 1}, got ${el.atomicNumber}`);
+      assert.equal(seenSymbols.has(el.symbol), false, `Duplicate symbol in ALL_ELEMENTS: ${el.symbol}`);
+      seenSymbols.add(el.symbol);
+      assert.ok(el.family in ELEMENT_FAMILIES, `Invalid family ${el.family} for ${el.symbol}`);
+      assert.ok(el.funName.trim().length > 0, `Missing funName for ${el.symbol}`);
+      assert.ok(el.everydayUse.trim().length > 0, `Missing everydayUse for ${el.symbol}`);
+      assert.ok(el.funFact.trim().length > 0, `Missing funFact for ${el.symbol}`);
+    });
+  });
+
+  it('maps ALL_ELEMENTS and ELEMENTS onto the true 18-column Periodic Table grid with zero collisions', () => {
+    const adv = getPeriodicTableGrid(ALL_ELEMENTS, 'advanced');
+    assert.equal(adv.periodCount, 7);
+    assert.equal(adv.mainRows[0][0]?.symbol, 'H');
+    assert.equal(adv.mainRows[0][17]?.symbol, 'He');
+    assert.equal(adv.mainRows[1][0]?.symbol, 'Li');
+    assert.equal(adv.mainRows[1][1]?.symbol, 'Be');
+    assert.equal(adv.mainRows[1][12]?.symbol, 'B');
+    assert.equal(adv.mainRows[1][17]?.symbol, 'Ne');
+    assert.equal(adv.mainRows[2][12]?.symbol, 'Al');
+    assert.equal(adv.mainRows[2][17]?.symbol, 'Ar');
+    assert.equal(adv.mainRows[6][17]?.symbol, 'Og');
+    assert.equal(adv.lanthanides.length, 15);
+    assert.equal(adv.actinides.length, 15);
+
+    const mainCount = adv.mainRows.flat().filter(Boolean).length;
+    assert.equal(mainCount, 88, `Expected 88 main table slots filled, got ${mainCount}`);
+    assert.equal(mainCount + adv.lanthanides.length + adv.actinides.length, 118);
+
+    const starter = getPeriodicTableGrid(ELEMENTS, 'starter');
+    assert.equal(starter.periodCount, 6);
+    assert.equal(starter.lanthanides.length, 0);
+    assert.equal(starter.actinides.length, 0);
+    const starterPlaced = starter.mainRows.flat().filter(Boolean).length;
+    assert.equal(starterPlaced, ELEMENTS.length, 'All 28 Starter elements must fit with zero collisions');
+
+    const hubSrc = fs.readFileSync(path.join(appRoot, 'screens', 'ChemistryHubScreen.tsx'), 'utf8');
+    for (const token of ['useWindowDimensions', 'Starter', 'Advanced', 'Table', 'funName']) {
+      assert.ok(hubSrc.includes(token), `ChemistryHubScreen must include "${token}"`);
     }
   });
 
