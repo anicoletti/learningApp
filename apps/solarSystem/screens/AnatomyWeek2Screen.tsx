@@ -40,12 +40,14 @@ export default function AnatomyWeek2Screen({ navigation }: any) {
     <ImageBackground source={{ uri: BG_URL }} style={styles.container}>
       <View style={styles.darkOverlay} />
       
-      <TouchableOpacity 
-        style={[styles.closeButton, isPlaying && { backgroundColor: 'rgba(79, 195, 247, 0.2)', paddingHorizontal: 15 }]} 
-        onPress={() => isPlaying ? setIsPlaying(false) : navigation.navigate('AnatomyHub')}
-      >
-        <Text style={styles.closeText}>{isPlaying ? '← Back to Lesson' : '✕'}</Text>
-      </TouchableOpacity>
+      {isPlaying && (
+        <TouchableOpacity
+          style={[styles.closeButton, { backgroundColor: 'rgba(79, 195, 247, 0.2)', paddingHorizontal: 15 }]}
+          onPress={() => setIsPlaying(false)}
+        >
+          <Text style={styles.closeText}>← Back to Lesson</Text>
+        </TouchableOpacity>
+      )}
 
       <View style={styles.header}>
         <Text style={styles.weekText}>WEEK 2</Text>
@@ -164,10 +166,10 @@ export default function AnatomyWeek2Screen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   darkOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(10, 20, 30, 0.85)' },
-  closeButton: { position: 'absolute', top: 40, right: 20, zIndex: 10, padding: 10, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 20 },
-  closeText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
+  closeButton: { position: 'absolute', top: 16, right: 20, zIndex: 10, padding: 10, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 20 },
+  closeText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
   
-  header: { padding: 30, paddingTop: 60, alignItems: 'center' },
+  header: { padding: 24, paddingTop: 20, alignItems: 'center' },
   weekText: { color: '#FF5252', fontSize: 16, fontWeight: 'bold', letterSpacing: 2, marginBottom: 5 },
   questionText: { color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center' },
   

@@ -24,7 +24,7 @@ const DraggablePlanet = ({ planet, onDrop, isPlaced, onSelect, isSelected }: any
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (e, gestureState) => Math.abs(gestureState.dx) > 2 || Math.abs(gestureState.dy) > 2,
       onPanResponderGrant: () => {
-        pan.setOffset({ x: pan.x._value, y: pan.y._value });
+        pan.setOffset({ x: (pan.x as any)._value, y: (pan.y as any)._value });
         pan.setValue({ x: 0, y: 0 });
         setShowName(true);
       },
@@ -138,13 +138,6 @@ export default function Level1GameScreen({ navigation }: any) {
     <ImageBackground source={{ uri: SPACE_BG }} style={styles.container}>
       <View style={styles.darkOverlay} />
       
-      <TouchableOpacity 
-        style={styles.closeHeaderButton} 
-        onPress={() => navigation.navigate('Level1')}
-      >
-        <Text style={styles.closeHeaderButtonText}>✕</Text>
-      </TouchableOpacity>
-
       <Text style={styles.headerTitle}>Level 1: Orbit Assembly</Text>
       <Text style={styles.headerSubtitle}>Tap to select a planet, then tap its proper orbit to place it!</Text>
 

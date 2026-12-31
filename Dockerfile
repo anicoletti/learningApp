@@ -6,9 +6,10 @@ WORKDIR /app
 # Copy package management files first to maximize Docker layer caching
 COPY package.json package-lock.json turbo.json ./
 COPY apps/solarSystem/package.json ./apps/solarSystem/
+COPY packages/shared-ui/package.json ./packages/shared-ui/
+COPY packages/core-logic/package.json ./packages/core-logic/
 
 # Install dependencies
-# Using npm ci is faster if a lockfile exists, but fallback to install if needed.
 RUN npm install
 
 # Copy the rest of the monorepo source code

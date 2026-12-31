@@ -1,9 +1,23 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import {
+  COLORS,
+  TopBar,
+  StatBadge,
+  ScreenName,
+  RouteParams,
+  createInitialNavState,
+  pushRoute,
+  popRoute,
+  replaceRoute,
+  canGoBack,
+  getScreenMeta,
+  getBackLabel,
+} from 'shared-ui';
 
+import { planets } from './data/planets';
 import HomeScreen from './screens/HomeScreen';
-import PlanetIdScreen from './screens/PlanetIdScreen';
 import PlanetDetailScreen from './screens/PlanetDetailScreen';
 import Level1Screen from './screens/Level1Screen';
 import QuizScreen from './screens/QuizScreen';
@@ -13,7 +27,6 @@ import AnatomyHubScreen from './screens/AnatomyHubScreen';
 import AnatomyWeek1Screen from './screens/AnatomyWeek1Screen';
 import AnatomyWeek2Screen from './screens/AnatomyWeek2Screen';
 import AnatomyGenericScreen from './screens/AnatomyGenericScreen';
-import AnatomyWeekScreen from './screens/AnatomyWeekScreen';
 
 const AnatomyTissueDefenseScreen = React.lazy(() => import('./screens/AnatomyTissueDefenseScreen'));
 const AnatomySkeletonAssemblyScreen = React.lazy(() => import('./screens/AnatomySkeletonAssemblyScreen'));
@@ -22,8 +35,6 @@ const AnatomyActionPotentialScreen = React.lazy(() => import('./screens/AnatomyA
 
 const SolarSystem3DScreen = React.lazy(() => import('./screens/SolarSystem3DScreen'));
 const SolarSystem2DScreen = React.lazy(() => import('./screens/SolarSystem2DScreen'));
-
-console.log("🚀 APP_VERSION: TEXTURES_V2_FOOLPROOF_URL");
 
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const style = document.createElement('style');
@@ -37,85 +48,110 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.head.append(style);
 }
 
-export default function App() {
-  const [currentScreen, setCurrentScreen] = useState('Home');
-  const [routeParams, setRouteParams] = useState<any>({});
-  const [history, setHistory] = useState<string[]>([]);
+export interface AppNavigation {
+  navigate: (screenName: ScreenName, params?: RouteParams) => void;
+  goBack: () => void;
+  replace: (screenName: ScreenName, params?: RouteParams) => void;
+}
 
-  // Simple custom navigator with history stack
-  const navigate = (screenName: string, params: any = {}) => {
-    setHistory(prev => [...prev, currentScreen]);
-    setCurrentScreen(screenName);
-    setRouteParams(params);
+export default function App() {
+  const [navState, setNavState] = useState(() => createInitialNavState('Home'));
+
+  const navigate = (screenName: ScreenName, params: RouteParams = {}) => {
+    setNavState((prev) => pushRoute(prev, screenName, params));
   };
 
   const goBack = () => {
-    if (history.length > 0) {
-      const newHistory = [...history];
-      const previousScreen = newHistory.pop()!;
-      setHistory(newHistory);
-      setCurrentScreen(previousScreen);
-    } else {
-      setCurrentScreen('Home');
-    }
+    setNavState((prev) => popRoute(prev));
   };
 
-  const replace = (screenName: string, params: any = {}) => {
-    setCurrentScreen(screenName);
-    setRouteParams(params);
+  const replace = (screenName: ScreenName, params: RouteParams = {}) => {
+    setNavState((prev) => replaceRoute(prev, screenName, params));
   };
+
+  const navigation: AppNavigation = { navigate, goBack, replace };
+  const currentScreen = navState.current.screen;
+  const routeParams = navState.current.params;
+  const screenMeta = getScreenMeta(currentScreen, routeParams);
+
+  let topBarTitle = screenMeta.title;
+  if (currentScreen === 'PlanetDetail' && typeof routeParams.planetId === 'string') {
+    const matched = planets.find((p) => p.id === routeParams.planetId);
+    if (matched) {
+      topBarTitle = matched.name;
+    }
+  }
 
   const renderScreen = () => {
     switch (currentScreen) {
       case 'Level1Game':
-        return <Level1GameScreen navigation={{ navigate, goBack, replace }} />;
+        return <Level1GameScreen navigation={navigation} />;
       case 'Quiz':
-        return <QuizScreen navigation={{ navigate, goBack, replace }} />;
+        return <QuizScreen navigation={navigation} />;
       case 'Level1':
-        return <Level1Screen navigation={{ navigate, goBack, replace }} />;
-      case 'PlanetId':
-        return <PlanetIdScreen navigation={{ navigate, goBack, replace }} />;
+        return <Level1Screen navigation={navigation} />;
       case 'PlanetDetail':
-        return <PlanetDetailScreen navigation={{ navigate, goBack, replace }} routeParams={routeParams} />;
+        return <PlanetDetailScreen navigation={navigation} routeParams={routeParams} />;
       case 'SpaceHub':
-        return <SpaceHubScreen navigation={{ navigate, goBack, replace }} />;
+        return <SpaceHubScreen navigation={navigation} />;
       case 'AnatomyHub':
-        return <AnatomyHubScreen navigation={{ navigate, goBack, replace }} />;
+        return <AnatomyHubScreen navigation={navigation} />;
       case 'AnatomyWeek1':
-        return <AnatomyWeek1Screen navigation={{ navigate, goBack, replace }} />;
+        return <AnatomyWeek1Screen navigation={navigation} />;
       case 'AnatomyWeek2':
-        return <AnatomyWeek2Screen navigation={{ navigate, goBack, replace }} />;
+        return <AnatomyWeek2Screen navigation={navigation} />;
       case 'AnatomyWeek':
-        return <AnatomyGenericScreen key={routeParams?.week} navigation={{ navigate, goBack, replace }} routeParams={routeParams} />;
+        return (
+          <AnatomyGenericScreen
+            key={String(routeParams?.week ?? '3')}
+            navigation={navigation}
+            routeParams={routeParams}
+          />
+        );
       case 'AnatomyTissueDefense':
-        return <AnatomyTissueDefenseScreen navigation={{ navigate, goBack, replace }} />;
+        return <AnatomyTissueDefenseScreen navigation={navigation} />;
       case 'AnatomySkeletonAssembly':
-        return <AnatomySkeletonAssemblyScreen navigation={{ navigate, goBack, replace }} />;
+        return <AnatomySkeletonAssemblyScreen navigation={navigation} />;
       case 'AnatomySystemOperator':
-        return <AnatomySystemOperatorScreen navigation={{ navigate, goBack, replace }} />;
+        return <AnatomySystemOperatorScreen navigation={navigation} />;
       case 'AnatomyActionPotential':
-        return <AnatomyActionPotentialScreen navigation={{ navigate, goBack, replace }} />;
+        return <AnatomyActionPotentialScreen navigation={navigation} />;
       case 'SolarSystem3D':
-        return <SolarSystem3DScreen navigation={{ navigate, goBack, replace }} route={{ params: { onBack: goBack } }} />;
+        return <SolarSystem3DScreen navigation={navigation} />;
       case 'SolarSystem2D':
-        return <SolarSystem2DScreen navigation={{ navigate, goBack, replace }} route={{ params: { onBack: goBack } }} />;
+        return <SolarSystem2DScreen navigation={navigation} />;
       case 'Home':
       default:
-        return <HomeScreen navigation={{ navigate, goBack, replace }} />;
+        return <HomeScreen navigation={navigation} />;
     }
   };
 
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
-      {currentScreen !== 'Home' && (
-        <TouchableOpacity style={styles.backButton} onPress={goBack}>
-          <Text style={styles.backText}>← Back</Text>
-        </TouchableOpacity>
-      )}
-      <React.Suspense fallback={<View style={{flex:1, justifyContent:'center', alignItems:'center'}}><Text style={{color: '#fff'}}>Loading...</Text></View>}>
-        {renderScreen()}
-      </React.Suspense>
+      <TopBar
+        title={topBarTitle}
+        showBrandLogo={currentScreen === 'Home'}
+        onBack={canGoBack(navState) ? goBack : undefined}
+        backLabel={getBackLabel(navState)}
+        accentColor={screenMeta.accent}
+        rightSlot={
+          currentScreen === 'Home' ? (
+            <StatBadge icon="⭐" label="Science Explorer" tone="gold" />
+          ) : null
+        }
+      />
+      <View style={styles.screenBody}>
+        <React.Suspense
+          fallback={
+            <View style={styles.loadingContainer}>
+              <Text style={styles.loadingText}>Loading...</Text>
+            </View>
+          }
+        >
+          {renderScreen()}
+        </React.Suspense>
+      </View>
     </View>
   );
 }
@@ -123,21 +159,20 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#050515',
-    paddingTop: Platform.OS === 'web' ? 0 : 40,
+    backgroundColor: COLORS.bgPrimary,
   },
-  backButton: {
-    padding: 15,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    zIndex: 100,
-    position: 'absolute',
-    top: Platform.OS === 'web' ? 10 : 40,
-    left: 10,
-    borderRadius: 8,
+  screenBody: {
+    flex: 1,
   },
-  backText: {
-    color: '#fff',
-    fontWeight: 'bold',
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: COLORS.bgPrimary,
+  },
+  loadingText: {
+    color: COLORS.textPrimary,
     fontSize: 16,
-  }
+    fontWeight: '600',
+  },
 });

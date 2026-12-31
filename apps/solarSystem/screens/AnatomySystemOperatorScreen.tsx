@@ -1,14 +1,28 @@
 import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, Text, SafeAreaView, Platform } from 'react-native';
+import { View, StyleSheet, Text, Platform } from 'react-native';
 import Phaser from 'phaser';
+import { COLORS } from 'shared-ui';
 
-const AnatomySystemOperatorScreen = ({ navigation }: any) => {
-  const gameRef = useRef(null);
+interface SystemConfig {
+  val: number;
+  decay: number;
+  label: string;
+  color: number;
+}
+
+const AnatomySystemOperatorScreen = ({ navigation: _navigation }: { navigation?: any }) => {
+  const gameRef = useRef<Phaser.Game | null>(null);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
 
     class OperatorScene extends Phaser.Scene {
+      systems: Record<string, SystemConfig> = {};
+      bars: Record<string, Phaser.GameObjects.Rectangle> = {};
+      energy = 100;
+      energyBar!: Phaser.GameObjects.Rectangle;
+      gameOver = false;
+
       constructor() {
         super('OperatorScene');
       }
@@ -20,22 +34,21 @@ const AnatomySystemOperatorScreen = ({ navigation }: any) => {
         this.systems = {
           cardiac: { val: 100, decay: 0.1, label: 'Heart Rate (Cardiac)', color: 0xff4444 },
           smooth: { val: 100, decay: 0.05, label: 'Digestion (Smooth)', color: 0x44ff44 },
-          skeletal: { val: 100, decay: 0.15, label: 'Movement (Skeletal)', color: 0x4444ff }
+          skeletal: { val: 100, decay: 0.15, label: 'Movement (Skeletal)', color: 0x4444ff },
         };
 
         this.bars = {};
 
         let startY = 100;
-        Object.keys(this.systems).forEach(key => {
+        Object.keys(this.systems).forEach((key) => {
           this.add.text(50, startY, this.systems[key].label, { fontSize: '18px', color: '#fff' });
-          const bg = this.add.rectangle(50, startY + 25, 300, 20, 0x333333).setOrigin(0, 0);
+          this.add.rectangle(50, startY + 25, 300, 20, 0x333333).setOrigin(0, 0);
           const fill = this.add.rectangle(50, startY + 25, 300, 20, this.systems[key].color).setOrigin(0, 0);
           this.bars[key] = fill;
-          
-          // Button to pump
+
           const btn = this.add.circle(450, startY + 35, 30, this.systems[key].color).setInteractive();
           this.add.text(450, startY + 35, 'PUMP', { color: '#000', fontStyle: 'bold' }).setOrigin(0.5);
-          
+
           btn.on('pointerdown', () => {
             this.systems[key].val += 15;
             if (this.systems[key].val > 100) this.systems[key].val = 100;
@@ -57,10 +70,10 @@ const AnatomySystemOperatorScreen = ({ navigation }: any) => {
 
         let anyDead = false;
 
-        Object.keys(this.systems).forEach(key => {
+        Object.keys(this.systems).forEach((key) => {
           const sys = this.systems[key];
           sys.val -= sys.decay;
-          
+
           if (sys.val <= 0) {
             sys.val = 0;
             anyDead = true;
@@ -71,18 +84,20 @@ const AnatomySystemOperatorScreen = ({ navigation }: any) => {
 
         if (anyDead) {
           this.gameOver = true;
-          this.add.text(400, 300, 'SYSTEM FAILURE!', { fontSize: '48px', color: '#ff0000', fontStyle: 'bold' }).setOrigin(0.5);
+          this.add
+            .text(400, 300, 'SYSTEM FAILURE!', { fontSize: '48px', color: '#ff0000', fontStyle: 'bold' })
+            .setOrigin(0.5);
         }
       }
     }
 
-    const config = {
+    const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
       width: 800,
       height: 600,
       parent: 'phaser-operator-container',
-      backgroundColor: '#1a1a2e',
-      scene: OperatorScene
+      backgroundColor: COLORS.bgPrimary,
+      scene: OperatorScene,
     };
 
     const game = new Phaser.Game(config);
@@ -94,32 +109,25 @@ const AnatomySystemOperatorScreen = ({ navigation }: any) => {
   }, []);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Text style={styles.backText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>System Operator</Text>
-      </View>
+    <View style={styles.container}>
       <View style={styles.canvasContainer}>
         {Platform.OS === 'web' ? (
-          <div id="phaser-operator-container" style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }} />
+          <div
+            id="phaser-operator-container"
+            style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}
+          />
         ) : (
-          <Text style={styles.errorText}>This game requires Web to run.</Text>
+          <Text style={styles.errorText}>This 2D game currently runs in the Web version. Native Android support is tracked in issue #30.</Text>
         )}
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#1a1a2e' },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: '#2a2a4e' },
-  backButton: { padding: 8, marginRight: 16, backgroundColor: '#33334d', borderRadius: 8 },
-  backText: { color: '#fff', fontWeight: 'bold' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#fff' },
+  container: { flex: 1, backgroundColor: COLORS.bgPrimary },
   canvasContainer: { flex: 1, width: '100%', justifyContent: 'center', alignItems: 'center' },
-  errorText: { color: '#ff4444', padding: 20, textAlign: 'center' }
+  errorText: { color: COLORS.textSecondary, padding: 24, textAlign: 'center', fontSize: 15, lineHeight: 22 },
 });
 
 export default AnatomySystemOperatorScreen;

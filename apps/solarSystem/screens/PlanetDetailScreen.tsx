@@ -493,7 +493,7 @@ const styles = StyleSheet.create({
   darkOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5, 5, 10, 0.85)', zIndex: 1 },
   giantPlanetGraphic: { position: 'absolute', top: '-10%', left: '-10%', width: '120%', height: '120%', opacity: 0.9, zIndex: 2 },
   
-  contentContainer: { flex: 1, padding: 30, zIndex: 10, marginTop: 40 },
+  contentContainer: { flex: 1, padding: 24, zIndex: 10, marginTop: 0 },
   headerArea: { marginBottom: 40 },
   mainTitle: { fontSize: 48, fontWeight: '900', marginBottom: 10, letterSpacing: 4 },
   mainSubtitle: { color: '#ddd', fontSize: 18, lineHeight: 26 },
