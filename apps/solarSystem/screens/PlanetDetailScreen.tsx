@@ -13,6 +13,8 @@ import { COLORS, RADII, SPACING, SolMascot } from 'shared-ui';
 import { useProgressStore } from 'core-logic';
 import { planets } from '../data/planets';
 
+const Planet3DViewer = React.lazy(() => import('../components/Planet3DViewer'));
+
 interface CompItem {
   val: number;
   label: string;
@@ -436,6 +438,7 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
   const markPlanetExplored = useProgressStore((s) => s.markPlanetExplored);
 
   const [activeTab, setActiveTab] = useState<'Overview' | 'Atmosphere' | 'Missions' | 'NASA Photos'>('Overview');
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
   const [expandedMission, setExpandedMission] = useState<number | null>(0);
   const [lightboxVisible, setLightboxVisible] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
@@ -443,6 +446,7 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
   useEffect(() => {
     markPlanetExplored(planetBase.id, 1);
     setActiveTab('Overview');
+    setViewMode('2d');
     setExpandedMission(0);
   }, [planetBase.id]);
 
@@ -488,14 +492,47 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
 
       <ScrollView contentContainerStyle={styles.scrollOuter} showsVerticalScrollIndicator={false}>
         <View style={[styles.splitLayout, isWide && styles.splitLayoutWide]}>
-          {/* Left Column: Unobstructed Planet Visual + Sol Kid Fact */}
+          {/* Left Column: Unobstructed Planet Visual + 3D Spin Toggle + Sol Kid Fact */}
           <View style={[styles.leftPane, isWide && styles.leftPaneWide]}>
-            <View style={styles.planetStage}>
-              <Image
-                source={planetBase.imageSource}
-                style={planetBase.id === 'saturn' ? styles.saturnHero : styles.planetHero}
-                resizeMode="contain"
-              />
+            {viewMode === '3d' ? (
+              <React.Suspense
+                fallback={
+                  <View style={styles.viewerLoading}>
+                    <Text style={styles.viewerLoadingText}>Loading 3D Spin Mode...</Text>
+                  </View>
+                }
+              >
+                <Planet3DViewer planetId={planetBase.id} />
+              </React.Suspense>
+            ) : (
+              <View style={styles.planetStage}>
+                <Image
+                  source={planetBase.imageSource}
+                  style={planetBase.id === 'saturn' ? styles.saturnHero : styles.planetHero}
+                  resizeMode="contain"
+                />
+              </View>
+            )}
+
+            <View style={styles.viewModeToggle}>
+              <TouchableOpacity
+                style={[styles.viewModeBtn, viewMode === '2d' && { backgroundColor: accent }]}
+                onPress={() => setViewMode('2d')}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.viewModeText, viewMode === '2d' && styles.viewModeTextActive]}>
+                  🖼️ 2D View
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.viewModeBtn, viewMode === '3d' && { backgroundColor: accent }]}
+                onPress={() => setViewMode('3d')}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.viewModeText, viewMode === '3d' && styles.viewModeTextActive]}>
+                  🌐 3D Spin
+                </Text>
+              </TouchableOpacity>
             </View>
 
             <Text style={[styles.planetTitle, { color: accent }]}>{planetBase.name.toUpperCase()}</Text>
@@ -841,6 +878,44 @@ const styles = StyleSheet.create({
   saturnHero: {
     width: 220,
     height: 180,
+  },
+  viewerLoading: {
+    width: '100%',
+    height: 250,
+    borderRadius: RADII.lg,
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewerLoadingText: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  viewModeToggle: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.bgSurface,
+    borderRadius: RADII.pill,
+    padding: 4,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    marginBottom: SPACING.xs,
+  },
+  viewModeBtn: {
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 7,
+    borderRadius: RADII.pill,
+  },
+  viewModeText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  viewModeTextActive: {
+    color: COLORS.textInverse,
   },
   planetTitle: {
     fontSize: 34,

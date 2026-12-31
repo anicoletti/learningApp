@@ -89,6 +89,8 @@ export const ANATOMY_WEEKS: AnatomyWeekData[] = [
     icon: '👁️',
     accent: '#2DD4BF',
     question: 'What are the five main senses?',
+    gameScreen: 'AnatomyArcade',
+    gameName: 'Sense Matcher',
     items: [
       { id: 'sight', label: 'Sight', icon: '👁️', color: '#FFB74D', info: 'Your eyes detect light so you can see colors, shapes, and motion.', hint: 'Uses your eyes to spot light and color.' },
       { id: 'smell', label: 'Smell', icon: '👃', color: '#E57373', info: 'Your nose detects tiny scent molecules in the air.', hint: 'Uses your nose for scents.' },
@@ -104,6 +106,8 @@ export const ANATOMY_WEEKS: AnatomyWeekData[] = [
     icon: '🥣',
     accent: '#FB923C',
     question: 'What are some parts of the digestive system?',
+    gameScreen: 'AnatomyArcade',
+    gameName: 'Digestion Pipeline',
     items: [
       { id: 'mouth', label: 'Mouth', icon: '👄', color: '#FFB74D', info: 'Digestion starts here! Teeth chew food and saliva begins breaking it down.', hint: 'Where chewing and saliva start the journey.' },
       { id: 'esophagus', label: 'Esophagus', icon: '🚰', color: '#E57373', info: 'A muscular food tube that pushes chewed food from your throat to your stomach.', hint: 'The tube connecting mouth to stomach.' },
@@ -120,6 +124,8 @@ export const ANATOMY_WEEKS: AnatomyWeekData[] = [
     icon: '💧',
     accent: '#38BDF8',
     question: 'What are four parts of the excretory system?',
+    gameScreen: 'AnatomyArcade',
+    gameName: 'Filter Station',
     items: [
       { id: 'urinary', label: 'Urinary Tract', icon: '💧', color: '#FFB74D', info: 'Kidneys filter your blood and remove liquid waste as urine.', hint: 'Filters liquid waste from blood.' },
       { id: 'lungs', label: 'Lungs', icon: '🫁', color: '#E57373', info: 'Lungs remove carbon dioxide gas every time you breathe out.', hint: 'Breathes out carbon dioxide.' },
@@ -134,6 +140,8 @@ export const ANATOMY_WEEKS: AnatomyWeekData[] = [
     icon: '❤️',
     accent: '#F43F5E',
     question: 'What are six parts of the circulatory system?',
+    gameScreen: 'AnatomyArcade',
+    gameName: 'Blood Flow Router',
     items: [
       { id: 'heart', label: 'Heart', icon: '❤️', color: '#FFB74D', info: 'A tireless muscular pump that pushes blood through your entire body.', hint: 'The central pump in your chest.' },
       { id: 'arteries', label: 'Arteries', icon: '🔴', color: '#E57373', info: 'Strong vessels that carry oxygen-rich blood away from the heart.', hint: 'Carry blood AWAY from the heart.' },
@@ -150,6 +158,8 @@ export const ANATOMY_WEEKS: AnatomyWeekData[] = [
     icon: '🛡️',
     accent: '#34D399',
     question: 'What are four parts of the lymph system?',
+    gameScreen: 'AnatomyArcade',
+    gameName: 'Germ Checkpoint',
     items: [
       { id: 'vessels', label: 'Lymph Vessels', icon: '🛤️', color: '#FFB74D', info: 'Channels that carry clear lymph fluid back toward your bloodstream.', hint: 'Highways carrying clear lymph fluid.' },
       { id: 'nodes', label: 'Lymph Nodes', icon: '🟢', color: '#E57373', info: 'Bean-shaped checkpoints packed with immune cells that trap germs.', hint: 'Germ-trapping filter checkpoints.' },
@@ -164,6 +174,8 @@ export const ANATOMY_WEEKS: AnatomyWeekData[] = [
     icon: '🫁',
     accent: '#60A5FA',
     question: 'What are some parts of the respiratory system?',
+    gameScreen: 'AnatomyArcade',
+    gameName: 'Airway Explorer',
     items: [
       { id: 'nose', label: 'Nose', icon: '👃', color: '#FFB74D', info: 'Warms, moistens, and filters dust from the air you breathe in.', hint: 'First entry that warms and filters air.' },
       { id: 'pharynx', label: 'Pharynx', icon: '🗣️', color: '#E57373', info: 'Your throat passage shared by both air and food.', hint: 'The throat passage behind your mouth.' },
@@ -182,6 +194,8 @@ export const ANATOMY_WEEKS: AnatomyWeekData[] = [
     icon: '🧪',
     accent: '#C084FC',
     question: 'What is the endocrine system?',
+    gameScreen: 'AnatomyArcade',
+    gameName: 'Hormone Courier',
     items: [
       { id: 'glands', label: 'Glands & Organs', icon: '🏭', color: '#FFB74D', info: 'Special factories in your body that produce chemical messengers.', hint: 'Factories that create chemical signals.' },
       { id: 'hormones', label: 'Hormones', icon: '✉️', color: '#E57373', info: 'Chemical message packets that tell cells how to grow and use energy.', hint: 'Chemical mail envelopes.' },
@@ -196,6 +210,8 @@ export const ANATOMY_WEEKS: AnatomyWeekData[] = [
     icon: '🩸',
     accent: '#EF4444',
     question: 'What are the major purposes of blood?',
+    gameScreen: 'AnatomyArcade',
+    gameName: 'Blood Dispatch',
     items: [
       { id: 'transportation', label: 'Transportation', icon: '🚚', color: '#FFB74D', info: 'Delivers oxygen and food nutrients to every cell and hauls waste away.', hint: 'Acts like delivery trucks for oxygen and food.' },
       { id: 'protection', label: 'Protection', icon: '🛡️', color: '#E57373', info: 'White blood cells and platelets guard against germs and seal cuts.', hint: 'Fights germs and heals scrapes.' },

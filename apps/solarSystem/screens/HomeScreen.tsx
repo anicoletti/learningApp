@@ -121,21 +121,47 @@ export default function HomeScreen({ navigation }: any) {
           </TouchableOpacity>
 
           {/* Chemistry / Periodic Table Card */}
-          <View style={[styles.card, styles.cardMuted, { borderColor: SUBJECT_THEMES.chemistry.border }]}>
+          <TouchableOpacity
+            style={[styles.card, { borderColor: SUBJECT_THEMES.chemistry.border }]}
+            onPress={() => navigation.navigate('ChemistryHub')}
+            activeOpacity={0.85}
+          >
             <SubjectPill subject="chemistry" />
             <View style={styles.emblemArea}>
-              <View style={[styles.emblemGlow, { backgroundColor: 'rgba(52, 211, 153, 0.14)' }]}>
+              <View style={[styles.emblemGlow, { backgroundColor: 'rgba(52, 211, 153, 0.16)' }]}>
                 <Text style={styles.emblemIcon}>⚛️</Text>
               </View>
             </View>
             <View style={styles.cardBottom}>
               <Text style={styles.cardTitle}>Periodic Table</Text>
-              <View style={styles.comingSoonPill}>
-                <Text style={styles.comingSoonText}>🔒 Coming Soon</Text>
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${Math.max(8, Math.round(summaries.chemistry.ratio * 100))}%`,
+                      backgroundColor: COLORS.chemistry,
+                    },
+                  ]}
+                />
               </View>
-              <Text style={styles.progressLabel}>4 Chemistry Levels Planned</Text>
+              <Text style={styles.progressLabel}>
+                {summaries.chemistry.completed} of {summaries.chemistry.total} Levels Completed
+              </Text>
+              <View style={styles.cardFooterRow}>
+                <View style={styles.starPill}>
+                  <Text style={styles.starPillText}>
+                    ⭐ {summaries.chemistry.stars}/{summaries.chemistry.maxStars} Stars
+                  </Text>
+                </View>
+                <View style={[styles.cardButton, { backgroundColor: SUBJECT_THEMES.chemistry.buttonBg }]}>
+                  <Text style={[styles.cardButtonText, { color: SUBJECT_THEMES.chemistry.buttonText }]}>
+                    Explore
+                  </Text>
+                </View>
+              </View>
             </View>
-          </View>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </View>

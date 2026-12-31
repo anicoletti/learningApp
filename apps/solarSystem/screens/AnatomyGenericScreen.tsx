@@ -101,7 +101,7 @@ export default function AnatomyGenericScreen({ navigation, routeParams }: any) {
         {data.gameScreen ? (
           <TouchableOpacity
             style={[styles.modeBtn, styles.arcadeBtn]}
-            onPress={() => navigation.navigate(data.gameScreen)}
+            onPress={() => navigation.navigate(data.gameScreen, { week: data.week })}
           >
             <Text style={styles.arcadeBtnText}>🕹️ 2D Arcade</Text>
           </TouchableOpacity>
