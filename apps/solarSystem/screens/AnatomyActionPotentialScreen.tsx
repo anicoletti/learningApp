@@ -15,8 +15,8 @@ interface PulseArc extends Phaser.GameObjects.Arc {
 }
 
 const TARGET_SCORE = 900;
-const NODE_XS = [200, 400, 600];
-const HIT_RADIUS = 42;
+const NODE_XS = [250, 445, 640];
+const HIT_RADIUS = 44;
 const NATIVE_NODE_PCTS = [25, 50, 75];
 
 const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
@@ -26,10 +26,9 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
   const [runKey, setRunKey] = useState(0);
   const [score, setScore] = useState(0);
   const [wave, setWave] = useState(1);
-  const [feedback, setFeedback] = useState<string>('Tap when the pulse hits a yellow Na+ node!');
+  const [feedback, setFeedback] = useState<string>('Tap when the pulse hits a yellow Na+ gate!');
   const [status, setStatus] = useState<'playing' | 'won'>('playing');
 
-  // Native fallback state
   const [pulsePct, setPulsePct] = useState(0);
   const [nativeActive, setNativeActive] = useState<boolean[]>([true, true, true]);
   const speedRef = useRef(1.1);
@@ -37,7 +36,7 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
   const handleReset = () => {
     setScore(0);
     setWave(1);
-    setFeedback('Tap when the pulse hits a yellow Na+ node!');
+    setFeedback('Tap when the pulse hits a yellow Na+ gate!');
     setStatus('playing');
     setPulsePct(0);
     setNativeActive([true, true, true]);
@@ -45,7 +44,6 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
     setRunKey((k) => k + 1);
   };
 
-  // Web Phaser game loop
   useEffect(() => {
     if (Platform.OS !== 'web') return;
 
@@ -54,41 +52,117 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
     let ended = false;
 
     class ActionScene extends Phaser.Scene {
-      axonY = 260;
+      axonY = 264;
       nodeObjects: NodeItem[] = [];
       pulse!: PulseArc;
+      trailDots: Phaser.GameObjects.Arc[] = [];
 
       constructor() {
         super('ActionScene');
       }
 
       create() {
+        const panel = this.add.graphics();
+        panel.fillStyle(0x0f1a38, 1);
+        panel.fillRoundedRect(14, 14, 832, 472, 20);
+        panel.lineStyle(2, 0xa78bfa, 0.38);
+        panel.strokeRoundedRect(14, 14, 832, 472, 20);
+
         this.add
-          .text(400, 48, 'Tap anywhere on the axon when the cyan signal passes a yellow Na+ node!', {
-            fontSize: '15px',
+          .text(430, 50, 'Tap anywhere when the cyan nerve pulse crosses a glowing Na+ Ion Channel gate!', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '14px',
             color: '#C7D2FE',
           })
           .setOrigin(0.5);
 
-        // Glowing axon wire
-        this.add.rectangle(400, this.axonY, 760, 22, 0x1e293b, 0.9).setStrokeStyle(2, 0x38bdf8, 0.5);
-        this.add.rectangle(400, this.axonY, 760, 6, 0x38bdf8, 0.7);
+        // Dendrites + Soma Neuron Body on the left
+        const soma = this.add.graphics();
+        soma.lineStyle(4, 0x8b5cf6, 0.75);
+        soma.beginPath();
+        soma.moveTo(46, 190); soma.lineTo(92, this.axonY);
+        soma.moveTo(32, 240); soma.lineTo(92, this.axonY);
+        soma.moveTo(38, 305); soma.lineTo(92, this.axonY);
+        soma.moveTo(62, 345); soma.lineTo(92, this.axonY);
+        soma.strokePath();
+        soma.fillStyle(0x6d28d9, 0.9);
+        soma.fillCircle(94, this.axonY, 34);
+        soma.lineStyle(3, 0xc4b5fd);
+        soma.strokeCircle(94, this.axonY, 34);
+        this.add
+          .text(94, this.axonY + 56, 'SOMA', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '11px',
+            color: '#C4B5FD',
+            fontStyle: 'bold',
+          })
+          .setOrigin(0.5);
 
+        // Synaptic terminal on right
+        const termGlow = this.add.circle(780, this.axonY, 38, 0x22d3ee, 0.16);
+        this.tweens.add({ targets: termGlow, scale: 1.25, alpha: 0.3, duration: 900, yoyo: true, repeat: -1 });
+        this.add.circle(780, this.axonY, 24, 0x0891b2).setStrokeStyle(3, 0x67e8f9);
+        this.add
+          .text(780, this.axonY + 46, 'SYNAPSE', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '11px',
+            color: '#67E8F9',
+            fontStyle: 'bold',
+          })
+          .setOrigin(0.5);
+
+        // Axon core wire
+        this.add.rectangle(437, this.axonY, 680, 14, 0x1e293b).setStrokeStyle(1.5, 0x38bdf8, 0.55);
+        this.add.rectangle(437, this.axonY, 680, 4, 0x38bdf8, 0.75);
+
+        // Insulating Myelin Sheath sleeves between nodes
+        const sheaths = [
+          { x: 174, w: 72 },
+          { x: 348, w: 102 },
+          { x: 542, w: 102 },
+          { x: 716, w: 68 },
+        ];
+        sheaths.forEach((s) => {
+          const g = this.add.graphics();
+          g.fillStyle(0x4c1d95, 0.65);
+          g.fillRoundedRect(s.x - s.w / 2, this.axonY - 22, s.w, 44, 18);
+          g.lineStyle(2, 0xc4b5fd, 0.45);
+          g.strokeRoundedRect(s.x - s.w / 2, this.axonY - 22, s.w, 44, 18);
+        });
+        this.add
+          .text(348, this.axonY + 44, 'MYELIN SHEATH', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '10px',
+            color: '#94A3B8',
+            fontStyle: 'bold',
+          })
+          .setOrigin(0.5);
+
+        // Nodes of Ranvier (Na+ Ion Channel Gates)
         this.nodeObjects = NODE_XS.map((x) => {
-          const ring = this.add.circle(x, this.axonY, HIT_RADIUS, 0xfbbf24, 0.1);
-          ring.setStrokeStyle(2, 0xfbbf24, 0.35);
-          const node = this.add.circle(x, this.axonY, 22, 0xfbbf24);
-          node.setStrokeStyle(3, 0xffffff);
+          const ring = this.add.circle(x, this.axonY, HIT_RADIUS, 0xfbbf24, 0.08);
+          ring.setStrokeStyle(2, 0xfbbf24, 0.4);
+          this.tweens.add({ targets: ring, scale: 1.12, alpha: 0.25, duration: 800, yoyo: true, repeat: -1 });
+          const node = this.add.circle(x, this.axonY, 22, 0xfbbf24).setStrokeStyle(3, 0xffffff);
           this.add
-            .text(x, this.axonY - 52, 'Na+', { fontSize: '16px', color: '#FDE68A', fontStyle: 'bold' })
+            .text(x, this.axonY - 62, 'Na+ GATE', {
+              fontFamily: 'system-ui, -apple-system, sans-serif',
+              fontSize: '12px',
+              color: '#FDE68A',
+              fontStyle: 'bold',
+            })
             .setOrigin(0.5);
           return { x, obj: node, active: true };
         });
 
-        this.pulse = this.add.circle(40, this.axonY, 16, 0x22d3ee) as unknown as PulseArc;
-        this.pulse.setStrokeStyle(3, 0xffffff);
+        // Comet trail dots behind pulse
+        this.trailDots = Array.from({ length: 5 }).map((_, i) =>
+          this.add.circle(94, this.axonY, Math.max(4, 13 - i * 2), 0x22d3ee, 0.42 - i * 0.08)
+        );
+
+        this.pulse = this.add.circle(94, this.axonY, 16, 0x22d3ee).setStrokeStyle(3, 0xffffff) as unknown as PulseArc;
         this.physics.add.existing(this.pulse);
-        this.pulse.body.setVelocityX(145);
+        this.pulse.body.setVelocityX(148);
 
         this.input.on('pointerdown', () => {
           if (ended) return;
@@ -102,14 +176,20 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
               setFeedback('⚡ Perfect ion channel fire! +100');
               this.pulse.body.setVelocityX(Math.min(340, this.pulse.body.velocity.x + 28));
 
-              const flash = this.add.circle(node.x, this.axonY, 44, 0x4ade80, 0.5);
-              this.tweens.add({
-                targets: flash,
-                scale: 2,
-                alpha: 0,
-                duration: 280,
-                onComplete: () => flash.destroy(),
-              });
+              // Electric spark burst
+              for (let s = 0; s < 8; s++) {
+                const ang = (s / 8) * Math.PI * 2;
+                const spark = this.add.circle(node.x, this.axonY, 5, s % 2 === 0 ? 0x4ade80 : 0x22d3ee);
+                this.tweens.add({
+                  targets: spark,
+                  x: node.x + Math.cos(ang) * 58,
+                  y: this.axonY + Math.sin(ang) * 58,
+                  alpha: 0,
+                  scale: 0.4,
+                  duration: 320,
+                  onComplete: () => spark.destroy(),
+                });
+              }
               hit = true;
 
               if (currentScore >= TARGET_SCORE) {
@@ -124,18 +204,23 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
           if (!hit) {
             setFeedback('Too early or too late! Watch the cyan pulse closely.');
             this.pulse.body.setVelocityX(Math.max(120, this.pulse.body.velocity.x - 25));
-            this.cameras.main.shake(90, 0.008);
+            this.cameras.main.shake(90, 0.007);
           }
         });
       }
 
       update() {
         if (ended) return;
-        if (this.pulse.x > 790) {
-          this.pulse.x = 20;
+        this.trailDots.forEach((dot, i) => {
+          dot.x = Math.max(94, this.pulse.x - (i + 1) * 14);
+          dot.y = this.axonY;
+        });
+
+        if (this.pulse.x > 780) {
+          this.pulse.x = 94;
           currentWave = Math.min(3, Math.floor(currentScore / 300) + 1);
           setWave(currentWave);
-          this.pulse.body.setVelocityX(145 + currentScore * 0.14);
+          this.pulse.body.setVelocityX(148 + currentScore * 0.14);
           this.nodeObjects.forEach((node) => {
             node.active = true;
             node.obj.setFillStyle(0xfbbf24);
@@ -146,7 +231,7 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
 
     const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
-      width: 800,
+      width: 860,
       height: 500,
       parent: 'phaser-action-container',
       backgroundColor: COLORS.bgPrimary,
@@ -167,10 +252,8 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
     };
   }, [runKey, recordAnatomyWeek]);
 
-  // Native Android 30ms pulse loop
   useEffect(() => {
     if (Platform.OS === 'web' || status !== 'playing') return;
-
     const timer = setInterval(() => {
       setPulsePct((prev) => {
         const next = prev + speedRef.current;
@@ -182,7 +265,6 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
         return next;
       });
     }, 30);
-
     return () => clearInterval(timer);
   }, [status, score]);
 
@@ -190,9 +272,7 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
     if (status !== 'playing') return;
     let hitIndex = -1;
     NATIVE_NODE_PCTS.forEach((pct, idx) => {
-      if (nativeActive[idx] && Math.abs(pulsePct - pct) <= 9) {
-        hitIndex = idx;
-      }
+      if (nativeActive[idx] && Math.abs(pulsePct - pct) <= 9) hitIndex = idx;
     });
 
     if (hitIndex !== -1) {
@@ -211,26 +291,28 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
       });
       setFeedback('⚡ Perfect ion channel fire! +100');
     } else {
-      setFeedback('Missed! Wait until the cyan pulse crosses a yellow Na+ node.');
+      setFeedback('Missed! Wait until the cyan pulse crosses a yellow Na+ gate.');
     }
   };
 
   return (
     <View style={styles.container}>
-      <View style={styles.hudBar}>
-        <View style={styles.statsRow}>
-          <Text style={styles.hudScore}>
-            ⚡ Score: {score}/{TARGET_SCORE}
-          </Text>
-          <Text style={styles.hudWave}>Wave: {wave}/3</Text>
-        </View>
-        <View style={styles.rightHud}>
-          <Text style={styles.feedbackBadge} numberOfLines={1}>
-            {feedback}
-          </Text>
-          <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
-            <Text style={styles.resetBtnText}>↺ Reset</Text>
-          </TouchableOpacity>
+      <View style={styles.hudOuter}>
+        <View style={styles.hudCard}>
+          <View style={styles.statsRow}>
+            <Text style={styles.hudScore}>
+              ⚡ Score: {score}/{TARGET_SCORE}
+            </Text>
+            <Text style={styles.hudWave}>Wave: {wave}/3</Text>
+          </View>
+          <View style={styles.rightHud}>
+            <Text style={styles.feedbackBadge} numberOfLines={1}>
+              {feedback}
+            </Text>
+            <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
+              <Text style={styles.resetBtnText}>↺ Reset</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -295,7 +377,15 @@ const AnatomyActionPotentialScreen = ({ navigation }: { navigation?: any }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgPrimary },
-  hudBar: {
+  hudOuter: {
+    width: '100%',
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+    alignItems: 'center',
+  },
+  hudCard: {
+    maxWidth: 960,
+    width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -304,8 +394,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
     backgroundColor: COLORS.bgSurface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderSubtle,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
   },
   statsRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
   hudScore: { color: '#22D3EE', fontSize: 15, fontWeight: '900' },
@@ -332,6 +423,8 @@ const styles = StyleSheet.create({
   canvasContainer: {
     flex: 1,
     width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
@@ -344,12 +437,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   nativeTitle: { color: COLORS.textSecondary, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  axonTrack: {
-    width: '100%',
-    height: 76,
-    justifyContent: 'center',
-    position: 'relative',
-  },
+  axonTrack: { width: '100%', height: 76, justifyContent: 'center', position: 'relative' },
   axonCore: {
     height: 12,
     width: '100%',

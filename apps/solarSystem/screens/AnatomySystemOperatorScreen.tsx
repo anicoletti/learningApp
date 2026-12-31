@@ -9,6 +9,7 @@ interface SystemConfig {
   val: number;
   decayPerSec: number;
   label: string;
+  role: string;
   color: number;
   hex: string;
   icon: string;
@@ -20,9 +21,9 @@ const PUMP_GAIN = 18;
 const ENERGY_REGEN_PER_SEC = 12;
 
 const INITIAL_SYSTEMS: SystemConfig[] = [
-  { key: 'cardiac', val: 100, decayPerSec: 6.5, label: 'Heart Rate (Cardiac)', color: 0xff6b6b, hex: '#FF6B6B', icon: '❤️' },
-  { key: 'smooth', val: 100, decayPerSec: 4.5, label: 'Digestion (Smooth)', color: 0x4ade80, hex: '#4ADE80', icon: '🍽️' },
-  { key: 'skeletal', val: 100, decayPerSec: 7.5, label: 'Movement (Skeletal)', color: 0x38bdf8, hex: '#38BDF8', icon: '🏃' },
+  { key: 'cardiac', val: 100, decayPerSec: 6.5, label: 'Cardiac Muscle', role: 'Heart Rate Pump', color: 0xff6b6b, hex: '#FF6B6B', icon: '❤️' },
+  { key: 'smooth', val: 100, decayPerSec: 4.5, label: 'Smooth Muscle', role: 'Auto Digestion', color: 0x4ade80, hex: '#4ADE80', icon: '🍽️' },
+  { key: 'skeletal', val: 100, decayPerSec: 7.5, label: 'Skeletal Muscle', role: 'Body Movement', color: 0x38bdf8, hex: '#38BDF8', icon: '🏃' },
 ];
 
 const AnatomySystemOperatorScreen = ({ navigation }: { navigation?: any }) => {
@@ -34,7 +35,6 @@ const AnatomySystemOperatorScreen = ({ navigation }: { navigation?: any }) => {
   const [energy, setEnergy] = useState(100);
   const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing');
 
-  // Native fallback state
   const [nativeVals, setNativeVals] = useState<Record<string, number>>({
     cardiac: 100,
     smooth: 100,
@@ -49,13 +49,13 @@ const AnatomySystemOperatorScreen = ({ navigation }: { navigation?: any }) => {
     setRunKey((k) => k + 1);
   };
 
-  // Web Phaser game loop
   useEffect(() => {
     if (Platform.OS !== 'web') return;
 
     class OperatorScene extends Phaser.Scene {
       systems: Record<string, SystemConfig> = {};
       bars: Record<string, Phaser.GameObjects.Rectangle> = {};
+      valTexts: Record<string, Phaser.GameObjects.Text> = {};
       energyVal = 100;
       energyBar!: Phaser.GameObjects.Rectangle;
       elapsedSec = 0;
@@ -67,64 +67,140 @@ const AnatomySystemOperatorScreen = ({ navigation }: { navigation?: any }) => {
       }
 
       create() {
+        // Console backdrop panel
+        const leftPanel = this.add.graphics();
+        leftPanel.fillStyle(0x0f1a38, 1);
+        leftPanel.fillRoundedRect(14, 14, 596, 492, 20);
+        leftPanel.lineStyle(2, 0x38bdf8, 0.3);
+        leftPanel.strokeRoundedRect(14, 14, 596, 492, 20);
+
+        const rightPanel = this.add.graphics();
+        rightPanel.fillStyle(0x131b36, 0.96);
+        rightPanel.fillRoundedRect(628, 14, 218, 492, 20);
+        rightPanel.lineStyle(2, 0xfbbf24, 0.35);
+        rightPanel.strokeRoundedRect(628, 14, 218, 492, 20);
+
         this.add
-          .text(400, 34, 'Keep all 3 muscles above 0% for 30 seconds! Pumping costs 8 Energy.', {
-            fontSize: '15px',
-            color: '#C7D2FE',
+          .text(312, 42, 'BIO-CONTROL CONSOLE  •  KEEP ALL 3 MUSCLES ACTIVE', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '12px',
+            color: '#7DD3FC',
+            fontStyle: 'bold',
           })
           .setOrigin(0.5);
 
         this.systems = {};
         this.bars = {};
+        this.valTexts = {};
         this.energyVal = 100;
         this.elapsedSec = 0;
         this.lastReportedSec = SURVIVE_SECONDS;
         this.ended = false;
 
-        let startY = 105;
-        INITIAL_SYSTEMS.forEach((cfg) => {
+        INITIAL_SYSTEMS.forEach((cfg, idx) => {
           this.systems[cfg.key] = { ...cfg };
+          const cy = 128 + idx * 132;
 
-          this.add.text(55, startY, `${cfg.label}`, { fontSize: '19px', color: '#FFFFFF', fontStyle: 'bold' });
-          this.add.rectangle(55, startY + 32, 330, 26, 0x1e293b).setOrigin(0, 0).setStrokeStyle(1, 0x475569);
-          const fill = this.add.rectangle(55, startY + 32, 330, 26, cfg.color).setOrigin(0, 0);
+          const card = this.add.graphics();
+          card.fillStyle(0x1b254b, 0.92);
+          card.fillRoundedRect(38, cy - 48, 548, 108, 16);
+          card.lineStyle(2, cfg.color, 0.45);
+          card.strokeRoundedRect(38, cy - 48, 548, 108, 16);
+
+          // Icon well
+          const well = this.add.circle(86, cy + 6, 26, cfg.color, 0.22).setStrokeStyle(2, cfg.color);
+          this.tweens.add({ targets: well, scale: 1.08, duration: 750 + idx * 180, yoyo: true, repeat: -1 });
+          this.add.text(86, cy + 6, cfg.icon, { fontSize: '24px' }).setOrigin(0.5);
+
+          this.add.text(128, cy - 26, cfg.label, {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '18px',
+            color: '#FFFFFF',
+            fontStyle: 'bold',
+          });
+          this.add.text(128, cy - 3, cfg.role, {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '12px',
+            color: '#94A3B8',
+          });
+
+          const pctTxt = this.add
+            .text(448, cy - 22, '100%', {
+              fontFamily: 'system-ui, -apple-system, sans-serif',
+              fontSize: '16px',
+              color: cfg.hex,
+              fontStyle: 'bold',
+            })
+            .setOrigin(1, 0);
+          this.valTexts[cfg.key] = pctTxt;
+
+          // Rounded track + live fill
+          this.add.rectangle(128, cy + 20, 320, 22, 0x0b1026).setOrigin(0, 0).setStrokeStyle(1, 0x475569);
+          const fill = this.add.rectangle(130, cy + 22, 316, 18, cfg.color).setOrigin(0, 0);
           this.bars[cfg.key] = fill;
 
-          const btn = this.add.circle(465, startY + 42, 34, cfg.color).setInteractive({ useHandCursor: true });
+          // Tactile circular PUMP pad
+          const btn = this.add.circle(522, cy + 6, 36, cfg.color).setInteractive({ useHandCursor: true });
           btn.setStrokeStyle(3, 0xffffff);
-          this.add.text(465, startY + 42, 'PUMP', { fontSize: '13px', color: '#0B1026', fontStyle: 'bold' }).setOrigin(0.5);
+          this.add
+            .text(522, cy + 6, 'PUMP', {
+              fontFamily: 'system-ui, -apple-system, sans-serif',
+              fontSize: '13px',
+              color: '#0B1026',
+              fontStyle: 'bold',
+            })
+            .setOrigin(0.5);
 
           btn.on('pointerdown', () => {
             if (this.ended || this.energyVal < PUMP_COST) return;
             this.energyVal = Math.max(0, this.energyVal - PUMP_COST);
             this.systems[cfg.key].val = Math.min(100, this.systems[cfg.key].val + PUMP_GAIN);
             setEnergy(Math.round(this.energyVal));
-            this.tweens.add({ targets: btn, scale: 1.16, duration: 60, yoyo: true });
+            this.tweens.add({ targets: btn, scale: 1.15, duration: 70, yoyo: true });
+            const ripple = this.add.circle(522, cy + 6, 36, cfg.color, 0.45);
+            this.tweens.add({ targets: ripple, scale: 1.55, alpha: 0, duration: 240, onComplete: () => ripple.destroy() });
           });
-
-          startY += 120;
         });
 
-        // Energy bar + Recharge button on the right
+        // Right ATP Energy Core
         this.add
-          .text(655, 100, 'ENERGY', { fontSize: '16px', color: '#FBBF24', fontStyle: 'bold' })
+          .text(737, 46, 'ATP ENERGY CORE', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '13px',
+            color: '#FBBF24',
+            fontStyle: 'bold',
+          })
           .setOrigin(0.5);
-        this.add.rectangle(655, 126, 36, 220, 0x1e293b).setOrigin(0.5, 0).setStrokeStyle(1, 0x475569);
-        this.energyBar = this.add.rectangle(655, 346, 32, 216, 0xfbbf24).setOrigin(0.5, 1);
+
+        this.add.rectangle(737, 94, 52, 260, 0x0b1026).setOrigin(0.5, 0).setStrokeStyle(2, 0x475569);
+        this.energyBar = this.add.rectangle(737, 352, 46, 254, 0xfbbf24).setOrigin(0.5, 1);
+
+        this.add
+          .text(737, 376, 'Pump Cost: 8 ATP', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '11px',
+            color: '#94A3B8',
+          })
+          .setOrigin(0.5);
 
         const rechargeBtn = this.add
-          .rectangle(655, 398, 175, 52, 0xfbbf24)
+          .rectangle(737, 434, 174, 52, 0xfbbf24)
           .setInteractive({ useHandCursor: true });
         rechargeBtn.setStrokeStyle(2, 0xffffff);
         this.add
-          .text(655, 398, 'RECHARGE (+25)', { fontSize: '15px', color: '#0B1026', fontStyle: 'bold' })
+          .text(737, 434, '⚡ RECHARGE (+25)', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '14px',
+            color: '#0B1026',
+            fontStyle: 'bold',
+          })
           .setOrigin(0.5);
 
         rechargeBtn.on('pointerdown', () => {
           if (this.ended) return;
           this.energyVal = Math.min(100, this.energyVal + 25);
           setEnergy(Math.round(this.energyVal));
-          this.tweens.add({ targets: rechargeBtn, scale: 1.08, duration: 60, yoyo: true });
+          this.tweens.add({ targets: rechargeBtn, scale: 1.07, duration: 70, yoyo: true });
         });
       }
 
@@ -149,14 +225,16 @@ const AnatomySystemOperatorScreen = ({ navigation }: { navigation?: any }) => {
         }
 
         this.energyVal = Math.min(100, this.energyVal + ENERGY_REGEN_PER_SEC * dt);
-        this.energyBar.height = Math.max(2, (this.energyVal / 100) * 216);
+        this.energyBar.height = Math.max(2, (this.energyVal / 100) * 254);
 
         let anyDead = false;
         Object.keys(this.systems).forEach((key) => {
           const sys = this.systems[key];
           sys.val = Math.max(0, sys.val - sys.decayPerSec * dt);
           if (sys.val <= 0) anyDead = true;
-          this.bars[key].width = (sys.val / 100) * 330;
+          this.bars[key].width = (sys.val / 100) * 316;
+          this.bars[key].setFillStyle(sys.val < 30 ? 0xf87171 : sys.color);
+          this.valTexts[key].setText(`${Math.round(sys.val)}%`);
         });
 
         if (anyDead) {
@@ -168,7 +246,7 @@ const AnatomySystemOperatorScreen = ({ navigation }: { navigation?: any }) => {
 
     const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
-      width: 800,
+      width: 860,
       height: 520,
       parent: 'phaser-operator-container',
       backgroundColor: COLORS.bgPrimary,
@@ -188,7 +266,6 @@ const AnatomySystemOperatorScreen = ({ navigation }: { navigation?: any }) => {
     };
   }, [runKey, recordAnatomyWeek]);
 
-  // Native Android 100ms loop
   useEffect(() => {
     if (Platform.OS === 'web' || status !== 'playing') return;
 
@@ -230,16 +307,18 @@ const AnatomySystemOperatorScreen = ({ navigation }: { navigation?: any }) => {
 
   return (
     <View style={styles.container}>
-      <View style={styles.hudBar}>
-        <View style={styles.statsRow}>
-          <Text style={styles.hudTimer}>
-            ⏱️ Survive: {Math.ceil(secondsLeft)}s / {SURVIVE_SECONDS}s
-          </Text>
-          <Text style={styles.hudEnergy}>⚡ Energy: {Math.round(energy)}%</Text>
+      <View style={styles.hudOuter}>
+        <View style={styles.hudCard}>
+          <View style={styles.statsRow}>
+            <Text style={styles.hudTimer}>
+              ⏱️ Survive: {Math.ceil(secondsLeft)}s / {SURVIVE_SECONDS}s
+            </Text>
+            <Text style={styles.hudEnergy}>⚡ Energy: {Math.round(energy)}%</Text>
+          </View>
+          <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
+            <Text style={styles.resetBtnText}>↺ Reset</Text>
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
-          <Text style={styles.resetBtnText}>↺ Reset</Text>
-        </TouchableOpacity>
       </View>
 
       <View style={styles.canvasContainer}>
@@ -261,7 +340,12 @@ const AnatomySystemOperatorScreen = ({ navigation }: { navigation?: any }) => {
                       {sys.icon} {sys.label} ({val}%)
                     </Text>
                     <View style={styles.nativeTrack}>
-                      <View style={[styles.nativeFill, { width: `${val}%`, backgroundColor: sys.hex }]} />
+                      <View
+                        style={[
+                          styles.nativeFill,
+                          { width: `${val}%`, backgroundColor: val < 30 ? COLORS.danger : sys.hex },
+                        ]}
+                      />
                     </View>
                   </View>
                   <TouchableOpacity
@@ -314,7 +398,15 @@ const AnatomySystemOperatorScreen = ({ navigation }: { navigation?: any }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgPrimary },
-  hudBar: {
+  hudOuter: {
+    width: '100%',
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+    alignItems: 'center',
+  },
+  hudCard: {
+    maxWidth: 960,
+    width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -323,15 +415,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
     backgroundColor: COLORS.bgSurface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderSubtle,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
   },
   statsRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
   hudTimer: { color: COLORS.astronomy, fontSize: 15, fontWeight: '900' },
   hudEnergy: { color: COLORS.gold, fontSize: 15, fontWeight: '900' },
   resetBtn: {
     paddingHorizontal: SPACING.md,
-    paddingVertical: 7,
+    paddingVertical: 6,
     borderRadius: RADII.pill,
     backgroundColor: COLORS.bgSurfaceElevated,
     borderWidth: 1,
@@ -341,16 +434,13 @@ const styles = StyleSheet.create({
   canvasContainer: {
     flex: 1,
     width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
   },
-  nativePanel: {
-    width: '100%',
-    maxWidth: 500,
-    padding: SPACING.xl,
-    gap: SPACING.lg,
-  },
+  nativePanel: { width: '100%', maxWidth: 500, padding: SPACING.xl, gap: SPACING.lg },
   nativeSubtitle: { color: COLORS.textSecondary, fontSize: 14, fontWeight: '700', textAlign: 'center' },
   nativeRow: {
     flexDirection: 'row',

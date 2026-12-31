@@ -15,6 +15,28 @@ import { planets } from '../data/planets';
 
 const Planet3DViewer = React.lazy(() => import('../components/Planet3DViewer'));
 
+function SafeNasaImage({
+  uri,
+  fallbackSource,
+  style,
+  resizeMode = 'cover',
+}: {
+  uri: string;
+  fallbackSource: any;
+  style: any;
+  resizeMode?: 'cover' | 'contain';
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <Image
+      source={failed ? fallbackSource : { uri }}
+      style={style}
+      resizeMode={failed ? 'contain' : resizeMode}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 interface CompItem {
   val: number;
   label: string;
@@ -94,7 +116,8 @@ const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
     ],
     gallery: [
       { url: 'https://images-assets.nasa.gov/image/PIA13477/PIA13477~medium.jpg', desc: "Long Scarps on Mercury Tell of the Planet's Unique History" },
-      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001918/GSFC_20171208_Archive_e001918~small.jpg', desc: "From Orbit, Looking toward Mercury's Horizon" },
+      { url: 'https://images-assets.nasa.gov/image/PIA18808/PIA18808~small.jpg', desc: 'Enhanced Color View of Hemingway Crater on Mercury' },
+      { url: 'https://images-assets.nasa.gov/image/PIA12116/PIA12116~small.jpg', desc: "Lermontov Crater's Turbulent History from MESSENGER" },
       { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001625/GSFC_20171208_Archive_e001625~small.jpg', desc: 'Happy Little Crater on Mercury' },
     ],
   },
@@ -130,8 +153,10 @@ const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
       { year: '1989-1994', name: 'Magellan', desc: 'Mapped Venus through clouds using radar.', highlight: 'Revealed thousands of volcanoes and vast lava plains.' },
     ],
     gallery: [
-      { url: 'https://images-assets.nasa.gov/image/PIA00110/PIA00110~medium.jpg', desc: 'Four Views of Venus High Pass Filter' },
-      { url: 'https://images-assets.nasa.gov/image/iss006e48523/iss006e48523~medium.jpg', desc: 'View of crescent moon and the planet Venus' },
+      { url: 'https://images-assets.nasa.gov/image/PIA00110/PIA00110~medium.jpg', desc: 'Four Views of Venus Cloud Patterns' },
+      { url: 'https://images-assets.nasa.gov/image/iss006e48523/iss006e48523~medium.jpg', desc: 'Crescent Moon and Venus Seen from Orbit' },
+      { url: 'https://images-assets.nasa.gov/image/s30-77-059/s30-77-059~medium.jpg', desc: 'Orbital Sunset with Bright Venus Above the Horizon' },
+      { url: 'https://images-assets.nasa.gov/image/PIA14936/PIA14936~small.jpg', desc: 'Venus Shining as the Morning Star' },
     ],
   },
   earth: {
@@ -167,8 +192,10 @@ const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
       { year: '1998-Present', name: 'ISS', desc: 'International Space Station orbits 400 km above us.', highlight: 'Astronauts aboard the ISS see 16 sunrises every day!' },
     ],
     gallery: [
+      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001386/GSFC_20171208_Archive_e001386~medium.jpg', desc: 'Blue Marble 2012 High-Definition Portrait of Earth' },
       { url: 'https://images-assets.nasa.gov/image/PIA18033/PIA18033~medium.jpg', desc: 'Blue Marble: Earth from Space' },
-      { url: 'https://images-assets.nasa.gov/image/iss064e022067/iss064e022067~medium.jpg', desc: 'Earth from the International Space Station' },
+      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e002131/GSFC_20171208_Archive_e002131~medium.jpg', desc: 'NASA Blue Marble Western Hemisphere' },
+      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e002130/GSFC_20171208_Archive_e002130~medium.jpg', desc: 'NASA Blue Marble Eastern Hemisphere' },
     ],
   },
   mars: {
@@ -203,8 +230,9 @@ const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
       { year: '2021', name: 'Perseverance & Ingenuity', desc: 'Rover and first helicopter to fly on another planet!', highlight: 'Ingenuity completed 72 powered flights in Mars\'s thin air.' },
     ],
     gallery: [
-      { url: 'https://images-assets.nasa.gov/image/S91-32389/S91-32389~medium.jpg', desc: 'Composite view of Mars by Hubble Space Telescope' },
-      { url: 'https://images-assets.nasa.gov/image/PIA10376/PIA10376~small.jpg', desc: "Mars Radar Opens a Planet's Third Dimension" },
+      { url: 'https://images-assets.nasa.gov/image/PIA25681/PIA25681~medium.jpg', desc: "Perseverance Rover's Sample Depot Selfie on Mars" },
+      { url: 'https://images-assets.nasa.gov/image/PIA24349/PIA24349~medium.jpg', desc: 'Zeroing in on Jezero Crater Target Rocks' },
+      { url: 'https://images-assets.nasa.gov/image/PIA25735/PIA25735~medium.jpg', desc: 'Perseverance Selfie with Collected Sample Tubes' },
       { url: 'https://images-assets.nasa.gov/image/PIA01253/PIA01253~small.jpg', desc: 'Springtime on Mars: Hubble View of the Red Planet' },
     ],
   },
@@ -240,8 +268,9 @@ const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
     ],
     gallery: [
       { url: 'https://images-assets.nasa.gov/image/PIA22946/PIA22946~medium.jpg', desc: 'Jupiter Marble: Swirling Clouds Captured by NASA Juno' },
-      { url: 'https://images-assets.nasa.gov/image/PIA02873/PIA02873~medium.jpg', desc: 'Jupiter and Its Moon Europa Seen by Cassini' },
-      { url: 'https://images-assets.nasa.gov/image/PIA21974/PIA21974~medium.jpg', desc: 'Close-Up of Jupiter\'s Great Red Spot from Juno' },
+      { url: 'https://images-assets.nasa.gov/image/PIA21974/PIA21974~medium.jpg', desc: "Close-Up of Jupiter's Great Red Spot from Juno" },
+      { url: 'https://images-assets.nasa.gov/image/PIA21775/PIA21775~medium.jpg', desc: "Jupiter's Great Red Spot in True Color" },
+      { url: 'https://images-assets.nasa.gov/image/PIA24820/PIA24820~medium.jpg', desc: "Measuring the Gravity of Jupiter's Great Red Spot" },
     ],
   },
   saturn: {
@@ -274,8 +303,10 @@ const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
       { year: '2004-2017', name: 'Cassini-Huygens', desc: 'Orbited Saturn for 13 years and landed on moon Titan.', highlight: 'Discovered icy water geysers erupting from moon Enceladus.' },
     ],
     gallery: [
-      { url: 'https://images-assets.nasa.gov/image/PIA08255/PIA08255~small.jpg', desc: "Penumbral Fade on Saturn's rings" },
-      { url: 'https://images-assets.nasa.gov/image/PIA11141/PIA11141~small.jpg', desc: "Saturn's Rings in stunning detail from Cassini" },
+      { url: 'https://images-assets.nasa.gov/image/PIA11141/PIA11141~small.jpg', desc: "Saturn's Rings in Stunning Detail from Cassini" },
+      { url: 'https://images-assets.nasa.gov/image/PIA18274/PIA18274~small.jpg', desc: 'Polar Vortex and Golden Rings of Saturn' },
+      { url: 'https://images-assets.nasa.gov/image/PIA21052/PIA21052~small.jpg', desc: "Over Saturn's Turbulent North Pole" },
+      { url: 'https://images-assets.nasa.gov/image/PIA20513/PIA20513~small.jpg', desc: 'Saturn Basking in Sunlight Seen by Cassini' },
     ],
   },
   uranus: {
@@ -309,8 +340,10 @@ const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
       { year: '1986', name: 'Voyager 2', desc: 'Only spacecraft to visit Uranus so far.', highlight: 'Discovered 10 new moons and two faint rings during its flyby.' },
     ],
     gallery: [
-      { url: 'https://images-assets.nasa.gov/image/PIA01282/PIA01282~small.jpg', desc: 'Hubble Observes the Planet Uranus' },
-      { url: 'https://images-assets.nasa.gov/image/PIA18182/PIA18182~medium.jpg', desc: 'Uranus as seen by NASA Voyager 2' },
+      { url: 'https://images-assets.nasa.gov/image/PIA18182/PIA18182~medium.jpg', desc: 'Uranus as Seen by NASA Voyager 2' },
+      { url: 'https://images-assets.nasa.gov/image/PIA01360/PIA01360~small.jpg', desc: "Uranus Toward the Planet's Pole of Rotation" },
+      { url: 'https://images-assets.nasa.gov/image/PIA01282/PIA01282~thumb.jpg', desc: 'Hubble Observes the Planet Uranus' },
+      { url: 'https://images-assets.nasa.gov/image/PIA01281/PIA01281~thumb.jpg', desc: 'Hubble Observes the Moons and Rings of Uranus' },
     ],
   },
   neptune: {
@@ -344,8 +377,10 @@ const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
       { year: '1989', name: 'Voyager 2', desc: 'Only spacecraft to fly past Neptune.', highlight: 'Spotted nitrogen ice geysers erupting on its backwards-orbiting moon Triton.' },
     ],
     gallery: [
-      { url: 'https://images-assets.nasa.gov/image/PIA02220/PIA02220~small.jpg', desc: 'Neptune Shadows and Cloud Tops' },
-      { url: 'https://images-assets.nasa.gov/image/PIA17304/PIA17304~medium.jpg', desc: 'Neptune captured by Voyager 2' },
+      { url: 'https://images-assets.nasa.gov/image/PIA17304/PIA17304~medium.jpg', desc: 'Neptune and Outer Gas Planet Orbits' },
+      { url: 'https://images-assets.nasa.gov/image/PIA01285/PIA01285~thumb.jpg', desc: 'Hubble View of Deep-Blue Neptune' },
+      { url: 'https://images-assets.nasa.gov/image/PIA02220/PIA02220~thumb.jpg', desc: 'Neptune Cloud Shadows and High-Altitude Bands' },
+      { url: 'https://images-assets.nasa.gov/image/PIA18837/PIA18837~medium.jpg', desc: 'Starlight Shining Through an Outer Planet Rim' },
     ],
   },
   pluto: {
@@ -380,9 +415,10 @@ const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
       { year: '2015', name: 'New Horizons', desc: 'First spacecraft to fly past Pluto after a 9-year journey.', highlight: 'Revealed mountains of water ice and the famous heart-shaped glacier.' },
     ],
     gallery: [
-      { url: 'https://images-assets.nasa.gov/image/PIA21944/PIA21944~medium.jpg', desc: 'First Official Pluto Feature Names' },
+      { url: 'https://images-assets.nasa.gov/image/PIA21944/PIA21944~medium.jpg', desc: 'First Official Pluto Surface Feature Names' },
+      { url: 'https://images-assets.nasa.gov/image/PIA21025/PIA21025~medium.jpg', desc: 'Pluto Methane Snowcaps on the Edge of Darkness' },
+      { url: 'https://images-assets.nasa.gov/image/PIA21863/PIA21863~medium.jpg', desc: 'Soaring Over Pluto from New Horizons' },
       { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e000683/GSFC_20171208_Archive_e000683~small.jpg', desc: 'Pluto and Charon in False Color' },
-      { url: 'https://images-assets.nasa.gov/image/PIA08003/PIA08003~medium.jpg', desc: 'Kuiper Belt Explorer Artist Concept' },
     ],
   },
   sun: {
@@ -417,8 +453,10 @@ const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
       { year: '2018', name: 'Parker Solar Probe', desc: 'First spacecraft to "touch" the Sun\'s corona.', highlight: 'Protected by a carbon-composite heat shield withstanding 1,400°C!' },
     ],
     gallery: [
-      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001434/GSFC_20171208_Archive_e001434~small.jpg', desc: 'A stunning solar flare erupting from the Sun' },
-      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001435/GSFC_20171208_Archive_e001435~small.jpg', desc: 'Active regions on the Sun' },
+      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e000920/GSFC_20171208_Archive_e000920~medium.jpg', desc: 'Giant Sunspot Erupting Captured by NASA SDO' },
+      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e000878/GSFC_20171208_Archive_e000878~small.jpg', desc: 'Mid-Level Solar Flare Erupting from the Sun' },
+      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001435/GSFC_20171208_Archive_e001435~small.jpg', desc: 'Active Magnetic Regions on the Sun' },
+      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001555/GSFC_20171208_Archive_e001555~small.jpg', desc: 'Glowing Magnetic Flux Ropes on the Sun' },
     ],
   },
 };
@@ -626,7 +664,12 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
                           onPress={() => openLightbox(idx)}
                           activeOpacity={0.85}
                         >
-                          <Image source={{ uri: img.url }} style={styles.previewImage} resizeMode="cover" />
+                          <SafeNasaImage
+                            uri={img.url}
+                            fallbackSource={planetBase.imageSource}
+                            style={styles.previewImage}
+                            resizeMode="cover"
+                          />
                           <Text style={styles.previewCaption} numberOfLines={1}>
                             {img.desc}
                           </Text>
@@ -729,7 +772,12 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
                       style={styles.galleryCard}
                       activeOpacity={0.85}
                     >
-                      <Image source={{ uri: img.url }} style={styles.galleryImage} resizeMode="cover" />
+                      <SafeNasaImage
+                        uri={img.url}
+                        fallbackSource={planetBase.imageSource}
+                        style={styles.galleryImage}
+                        resizeMode="cover"
+                      />
                       <Text style={styles.galleryCaption} numberOfLines={2}>
                         {img.desc}
                       </Text>
@@ -761,8 +809,9 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
             <View style={styles.lightboxImageWrapper}>
               {details.gallery[lightboxIndex] ? (
                 <>
-                  <Image
-                    source={{ uri: details.gallery[lightboxIndex].url }}
+                  <SafeNasaImage
+                    uri={details.gallery[lightboxIndex].url}
+                    fallbackSource={planetBase.imageSource}
                     style={styles.lightboxImage}
                     resizeMode="contain"
                   />
