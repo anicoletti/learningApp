@@ -23,6 +23,7 @@ export interface ProgressStore extends ProgressSnapshot {
     topic?: string
   ) => void;
   setLastActivity: (activity: LastActivity) => void;
+  setPlanetViewMode: (mode: '2d' | '3d') => void;
   resetProgress: () => void;
 }
 
@@ -37,6 +38,7 @@ function extractSnapshot(state: ProgressSnapshot): ProgressSnapshot {
     streakDays: state.streakDays,
     lastActiveDate: state.lastActiveDate,
     lastActivity: state.lastActivity,
+    planetViewMode: state.planetViewMode,
   };
 }
 
@@ -78,6 +80,16 @@ export const useProgressStore = create<ProgressStore>((set) => ({
       const next: ProgressSnapshot = {
         ...extractSnapshot(state),
         lastActivity: activity,
+      };
+      saveProgressToStorage(next);
+      return next;
+    }),
+
+  setPlanetViewMode: (mode) =>
+    set((state) => {
+      const next: ProgressSnapshot = {
+        ...extractSnapshot(state),
+        planetViewMode: mode === '3d' ? '3d' : '2d',
       };
       saveProgressToStorage(next);
       return next;

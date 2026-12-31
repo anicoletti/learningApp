@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { COLORS, RADII, SPACING } from './theme';
 
 export type SolSize = 'sm' | 'md' | 'lg';
@@ -8,27 +8,22 @@ export type SolVariant = 'default' | 'space' | 'anatomy' | 'chemistry';
 export interface SolMascotProps {
   size?: SolSize;
   variant?: SolVariant;
+  markOnly?: boolean;
 }
+
+const SOL_DEFAULT = require('../assets/sol_default.png');
+const SOL_ANATOMY = require('../assets/sol_anatomy.png');
+const SOL_MARK = require('../assets/sol_mark.png');
 
 const SIZE_MAP: Record<SolSize, number> = {
   sm: 44,
-  md: 72,
-  lg: 92,
+  md: 76,
+  lg: 102,
 };
 
-export function SolMascot({ size = 'md', variant = 'default' }: SolMascotProps) {
-  const px = SIZE_MAP[size];
-  const corePx = Math.round(px * 0.72);
-  const eyePx = Math.max(4, Math.round(corePx * 0.13));
-  const cheekPx = Math.max(4, Math.round(corePx * 0.12));
-  const beadPx = Math.max(5, Math.round(px * 0.11));
-
-  const ringColor =
-    variant === 'anatomy'
-      ? COLORS.anatomyTeal
-      : variant === 'chemistry'
-        ? COLORS.chemistry
-        : COLORS.goldLight;
+export function SolMascot({ size = 'md', variant = 'default', markOnly = false }: SolMascotProps) {
+  const px = markOnly ? (size === 'sm' ? 32 : SIZE_MAP[size]) : SIZE_MAP[size];
+  const source = markOnly ? SOL_MARK : variant === 'anatomy' ? SOL_ANATOMY : SOL_DEFAULT;
 
   return (
     <View
@@ -42,121 +37,7 @@ export function SolMascot({ size = 'md', variant = 'default' }: SolMascotProps) 
         },
       ]}
     >
-      {/* Outer mechanical brass orrery ring */}
-      <View
-        style={[
-          styles.outerRing,
-          {
-            width: px,
-            height: px,
-            borderRadius: px / 2,
-            borderColor: ringColor,
-          },
-        ]}
-      />
-
-      {/* Orbiting planet beads */}
-      <View
-        style={[
-          styles.orbitBead,
-          {
-            width: beadPx,
-            height: beadPx,
-            borderRadius: beadPx / 2,
-            backgroundColor: COLORS.astronomy,
-            top: 1,
-            right: Math.round(px * 0.14),
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.orbitBead,
-          {
-            width: Math.max(4, beadPx - 2),
-            height: Math.max(4, beadPx - 2),
-            borderRadius: beadPx / 2,
-            backgroundColor: COLORS.anatomy,
-            bottom: Math.round(px * 0.08),
-            left: Math.round(px * 0.08),
-          },
-        ]}
-      />
-
-      {/* Glowing golden sun core */}
-      <View
-        style={[
-          styles.core,
-          {
-            width: corePx,
-            height: corePx,
-            borderRadius: corePx / 2,
-          },
-        ]}
-      >
-        {/* Optional lab goggles for Human Anatomy */}
-        {variant === 'anatomy' ? (
-          <View style={styles.gogglesRow}>
-            <View
-              style={[
-                styles.goggleLens,
-                {
-                  width: Math.round(corePx * 0.3),
-                  height: Math.round(corePx * 0.24),
-                  borderRadius: Math.round(corePx * 0.12),
-                },
-              ]}
-            >
-              <View style={[styles.eye, { width: eyePx, height: eyePx, borderRadius: eyePx / 2 }]} />
-            </View>
-            <View style={styles.goggleBridge} />
-            <View
-              style={[
-                styles.goggleLens,
-                {
-                  width: Math.round(corePx * 0.3),
-                  height: Math.round(corePx * 0.24),
-                  borderRadius: Math.round(corePx * 0.12),
-                },
-              ]}
-            >
-              <View style={[styles.eye, { width: eyePx, height: eyePx, borderRadius: eyePx / 2 }]} />
-            </View>
-          </View>
-        ) : (
-          <View style={[styles.eyesRow, { gap: Math.round(corePx * 0.22) }]}>
-            <View style={[styles.eye, { width: eyePx, height: eyePx, borderRadius: eyePx / 2 }]} />
-            <View style={[styles.eye, { width: eyePx, height: eyePx, borderRadius: eyePx / 2 }]} />
-          </View>
-        )}
-
-        {/* Cheeks + happy smile */}
-        <View style={styles.mouthRow}>
-          <View
-            style={[
-              styles.cheek,
-              { width: cheekPx, height: Math.max(3, Math.round(cheekPx * 0.6)), borderRadius: cheekPx },
-            ]}
-          />
-          <View
-            style={[
-              styles.smile,
-              {
-                width: Math.round(corePx * 0.24),
-                height: Math.round(corePx * 0.12),
-                borderBottomLeftRadius: corePx,
-                borderBottomRightRadius: corePx,
-              },
-            ]}
-          />
-          <View
-            style={[
-              styles.cheek,
-              { width: cheekPx, height: Math.max(3, Math.round(cheekPx * 0.6)), borderRadius: cheekPx },
-            ]}
-          />
-        </View>
-      </View>
+      <Image source={source} style={{ width: px, height: px }} resizeMode="contain" />
     </View>
   );
 }
@@ -200,66 +81,6 @@ const styles = StyleSheet.create({
   root: {
     justifyContent: 'center',
     alignItems: 'center',
-    position: 'relative',
-  },
-  outerRing: {
-    position: 'absolute',
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    opacity: 0.85,
-  },
-  orbitBead: {
-    position: 'absolute',
-    borderWidth: 1,
-    borderColor: '#FFFFFF',
-    zIndex: 3,
-  },
-  core: {
-    backgroundColor: COLORS.gold,
-    borderWidth: 2.5,
-    borderColor: COLORS.goldLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 6,
-  },
-  eyesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  eye: {
-    backgroundColor: '#1E1B4B',
-  },
-  gogglesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 3,
-  },
-  goggleLens: {
-    backgroundColor: 'rgba(224, 242, 254, 0.92)',
-    borderWidth: 1.5,
-    borderColor: '#0284C7',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  goggleBridge: {
-    width: 4,
-    height: 2,
-    backgroundColor: '#0284C7',
-  },
-  mouthRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  cheek: {
-    backgroundColor: 'rgba(244, 63, 94, 0.45)',
-  },
-  smile: {
-    borderBottomWidth: 2,
-    borderLeftWidth: 1.5,
-    borderRightWidth: 1.5,
-    borderColor: '#1E1B4B',
   },
   banner: {
     flexDirection: 'row',

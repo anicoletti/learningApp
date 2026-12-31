@@ -6,9 +6,10 @@ export interface StatBadgeProps {
   icon?: string;
   label: string;
   tone?: 'gold' | 'accent' | 'neutral';
+  compact?: boolean;
 }
 
-export function StatBadge({ icon, label, tone = 'neutral' }: StatBadgeProps) {
+export function StatBadge({ icon, label, tone = 'neutral', compact = false }: StatBadgeProps) {
   const borderColor =
     tone === 'gold'
       ? 'rgba(251, 191, 36, 0.5)'
@@ -24,9 +25,11 @@ export function StatBadge({ icon, label, tone = 'neutral' }: StatBadgeProps) {
         : COLORS.textPrimary;
 
   return (
-    <View style={[styles.pill, { borderColor }]}>
-      {icon ? <Text style={styles.icon}>{icon}</Text> : null}
-      <Text style={[styles.label, { color: textColor }]}>{label}</Text>
+    <View style={[styles.pill, compact && styles.pillCompact, { borderColor }]}>
+      {icon ? <Text style={[styles.icon, compact && styles.iconCompact]}>{icon}</Text> : null}
+      <Text style={[styles.label, compact && styles.labelCompact, { color: textColor }]} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -55,13 +58,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     gap: 6,
+    flexShrink: 0,
+  },
+  pillCompact: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    gap: 4,
   },
   icon: {
     fontSize: 13,
   },
+  iconCompact: {
+    fontSize: 11,
+  },
   label: {
     fontSize: 13,
     fontWeight: '700',
+  },
+  labelCompact: {
+    fontSize: 12,
   },
   subjectPill: {
     alignSelf: 'flex-start',

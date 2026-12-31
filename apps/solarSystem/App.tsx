@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
   COLORS,
@@ -72,6 +72,8 @@ export interface AppNavigation {
 }
 
 export default function App() {
+  const { width } = useWindowDimensions();
+  const isNarrow = width < 520;
   const [navState, setNavState] = useState(() => createInitialNavState('Home'));
   const progress = useProgressStore();
   const totalStars = getTotalStars(progress);
@@ -110,6 +112,13 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.title =
+        currentScreen === 'Home' ? "Sol's Science Hub" : `${topBarTitle} - Sol's Science Hub`;
+    }
+  }, [currentScreen, topBarTitle]);
+
+  useEffect(() => {
     if (
       currentScreen !== 'Home' &&
       currentScreen !== 'SpaceHub' &&
@@ -125,14 +134,21 @@ export default function App() {
   }, [currentScreen, JSON.stringify(routeParams)]);
 
   const renderTopBarRight = () => {
+    const streak = Math.max(1, progress.streakDays);
     if (currentScreen === 'Home') {
       return (
         <View style={styles.badgeRow}>
-          <StatBadge icon="⭐" label={`${totalStars} Stars`} tone="gold" />
+          <StatBadge
+            icon="⭐"
+            label={isNarrow ? `${totalStars}` : `${totalStars} Stars`}
+            tone="gold"
+            compact={isNarrow}
+          />
           <StatBadge
             icon="🔥"
-            label={`${Math.max(1, progress.streakDays)} Day Streak`}
+            label={isNarrow ? `${streak}d` : `${streak} Day Streak`}
             tone="neutral"
+            compact={isNarrow}
           />
         </View>
       );
@@ -146,14 +162,26 @@ export default function App() {
       currentScreen === 'Level4BuildPlanet' ||
       currentScreen === 'NightSkyView'
     ) {
-      return <StatBadge icon="⭐" label={`${astronomyStars} Stars`} tone="gold" />;
+      return (
+        <StatBadge
+          icon="⭐"
+          label={isNarrow ? `${astronomyStars}` : `${astronomyStars} Stars`}
+          tone="gold"
+          compact={isNarrow}
+        />
+      );
     }
     if (currentScreen === 'AnatomyHub') {
       return (
         <StatBadge
           icon="⭐"
-          label={`${progress.completedAnatomyWeeks.length}/12 • ${anatomyStars} Stars`}
+          label={
+            isNarrow
+              ? `${progress.completedAnatomyWeeks.length}/12`
+              : `${progress.completedAnatomyWeeks.length}/12 • ${anatomyStars} Stars`
+          }
           tone="gold"
+          compact={isNarrow}
         />
       );
     }
@@ -164,7 +192,14 @@ export default function App() {
       currentScreen === 'ChemistryLevel3' ||
       currentScreen === 'ChemistryLevel4'
     ) {
-      return <StatBadge icon="⭐" label={`${chemistryStars} Stars`} tone="gold" />;
+      return (
+        <StatBadge
+          icon="⭐"
+          label={isNarrow ? `${chemistryStars}` : `${chemistryStars} Stars`}
+          tone="gold"
+          compact={isNarrow}
+        />
+      );
     }
     return null;
   };

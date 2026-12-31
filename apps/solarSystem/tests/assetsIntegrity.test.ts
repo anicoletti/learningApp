@@ -96,4 +96,54 @@ describe('Phase 5 visual assets, 3D textures, NASA galleries, and HUD integrity'
       assert.ok(src.includes('maxWidth: 960'), `${file} must center HUD and canvas with maxWidth: 960`);
     }
   });
+
+  it('configures Sol branding in app.json and dynamic document.title in App.tsx', () => {
+    const appJson = JSON.parse(fs.readFileSync(path.join(appRoot, 'app.json'), 'utf8'));
+    assert.equal(appJson.expo.name, "Sol's Science Hub");
+    assert.equal(appJson.expo.web.name, "Sol's Science Hub");
+    const appTsx = fs.readFileSync(path.join(appRoot, 'App.tsx'), 'utf8');
+    assert.ok(appTsx.includes('document.title'), 'App.tsx must sync document.title on web');
+  });
+
+  it('bundles all 6 illustrated Sol and subject sprites (> 1 KB each)', () => {
+    const sharedDir = path.resolve(appRoot, '..', '..', 'packages', 'shared-ui', 'assets');
+    const spriteDir = path.join(appRoot, 'assets', 'sprites');
+    for (const file of ['sol_default.png', 'sol_anatomy.png', 'sol_mark.png']) {
+      const full = path.join(sharedDir, file);
+      assert.ok(fs.existsSync(full), `Missing shared-ui sprite: ${file}`);
+      assert.ok(fs.statSync(full).size > 1000, `Sprite too small: ${file}`);
+    }
+    for (const file of ['subject_astronomy.png', 'subject_anatomy.png', 'subject_chemistry.png']) {
+      const full = path.join(spriteDir, file);
+      assert.ok(fs.existsSync(full), `Missing subject sprite: ${file}`);
+      assert.ok(fs.statSync(full).size > 1000, `Sprite too small: ${file}`);
+    }
+  });
+
+  it('guards Tissue Defense against Phaser Group.add velocity reset regression', () => {
+    const src = fs.readFileSync(path.join(appRoot, 'screens', 'AnatomyTissueDefenseScreen.tsx'), 'utf8');
+    const addEnemyIdx = src.indexOf('this.enemies.add(c)');
+    const setVelIdx = src.indexOf('c.body.setVelocityX(c.speed)');
+    assert.ok(addEnemyIdx !== -1 && setVelIdx !== -1 && addEnemyIdx < setVelIdx, 'Must call enemies.add(c) BEFORE setVelocityX');
+
+    const addBulletIdx = src.indexOf('this.bullets.add(bullet)');
+    const moveObjIdx = src.indexOf('this.physics.moveToObject(bullet');
+    assert.ok(addBulletIdx !== -1 && moveObjIdx !== -1 && addBulletIdx < moveObjIdx, 'Must call bullets.add(bullet) BEFORE moveToObject');
+  });
+
+  it('enforces persistent 2D/3D planet view mode, single-line tabs/toolbar, and constellation Night Sky dome', () => {
+    const planetDetail = fs.readFileSync(path.join(appRoot, 'screens', 'PlanetDetailScreen.tsx'), 'utf8');
+    assert.ok(planetDetail.includes('planetViewMode'), 'PlanetDetailScreen must read planetViewMode from store');
+    assert.equal(planetDetail.includes("setViewMode('2d')"), false, 'PlanetDetailScreen must not reset view mode to 2d');
+    assert.ok(planetDetail.includes("flexWrap: 'nowrap'"), 'PlanetDetailScreen tabs must stay single-line');
+
+    const solar3d = fs.readFileSync(path.join(appRoot, 'screens', 'SolarSystem3DScreen.tsx'), 'utf8');
+    assert.ok(solar3d.includes("flexWrap: 'nowrap'"), 'SolarSystem3DScreen toolbar must stay single-line');
+
+    const nightSky = fs.readFileSync(path.join(appRoot, 'screens', 'NightSkyScreen.tsx'), 'utf8');
+    for (const c of ['Ursa Major', 'Orion', 'Cassiopeia', 'radialGradient']) {
+      assert.ok(nightSky.includes(c), `NightSkyScreen must include ${c}`);
+    }
+    assert.equal(nightSky.includes('markerHalo'), false, 'NightSkyScreen must render borderless floating planets without markerHalo');
+  });
 });

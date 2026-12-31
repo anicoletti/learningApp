@@ -464,6 +464,7 @@ const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
 export default function PlanetDetailScreen({ navigation, routeParams }: any) {
   const { width } = useWindowDimensions();
   const isWide = width >= 820;
+  const isNarrow = width < 520;
 
   const planetId: string = routeParams?.planetId || 'mars';
   const currentIndex = Math.max(0, planets.findIndex((p) => p.id === planetId));
@@ -474,9 +475,10 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
   const accent = planetBase.color || COLORS.astronomy;
 
   const markPlanetExplored = useProgressStore((s) => s.markPlanetExplored);
+  const planetViewMode = useProgressStore((s) => s.planetViewMode);
+  const setPlanetViewMode = useProgressStore((s) => s.setPlanetViewMode);
 
   const [activeTab, setActiveTab] = useState<'Overview' | 'Atmosphere' | 'Missions' | 'NASA Photos'>('Overview');
-  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
   const [expandedMission, setExpandedMission] = useState<number | null>(0);
   const [lightboxVisible, setLightboxVisible] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
@@ -484,7 +486,6 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
   useEffect(() => {
     markPlanetExplored(planetBase.id, 1);
     setActiveTab('Overview');
-    setViewMode('2d');
     setExpandedMission(0);
   }, [planetBase.id]);
 
@@ -532,7 +533,7 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
         <View style={[styles.splitLayout, isWide && styles.splitLayoutWide]}>
           {/* Left Column: Unobstructed Planet Visual + 3D Spin Toggle + Sol Kid Fact */}
           <View style={[styles.leftPane, isWide && styles.leftPaneWide]}>
-            {viewMode === '3d' ? (
+            {planetViewMode === '3d' ? (
               <React.Suspense
                 fallback={
                   <View style={styles.viewerLoading}>
@@ -554,20 +555,20 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
 
             <View style={styles.viewModeToggle}>
               <TouchableOpacity
-                style={[styles.viewModeBtn, viewMode === '2d' && { backgroundColor: accent }]}
-                onPress={() => setViewMode('2d')}
+                style={[styles.viewModeBtn, planetViewMode === '2d' && { backgroundColor: accent }]}
+                onPress={() => setPlanetViewMode('2d')}
                 activeOpacity={0.85}
               >
-                <Text style={[styles.viewModeText, viewMode === '2d' && styles.viewModeTextActive]}>
+                <Text style={[styles.viewModeText, planetViewMode === '2d' && styles.viewModeTextActive]}>
                   🖼️ 2D View
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.viewModeBtn, viewMode === '3d' && { backgroundColor: accent }]}
-                onPress={() => setViewMode('3d')}
+                style={[styles.viewModeBtn, planetViewMode === '3d' && { backgroundColor: accent }]}
+                onPress={() => setPlanetViewMode('3d')}
                 activeOpacity={0.85}
               >
-                <Text style={[styles.viewModeText, viewMode === '3d' && styles.viewModeTextActive]}>
+                <Text style={[styles.viewModeText, planetViewMode === '3d' && styles.viewModeTextActive]}>
                   🌐 3D Spin
                 </Text>
               </TouchableOpacity>
@@ -586,11 +587,12 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
             </View>
           </View>
 
-          {/* Right Column: High-Contrast Slate Card with Top Segmented Tabs */}
-          <View style={[styles.rightPane, isWide && styles.rightPaneWide]}>
+          {/* Right Column: Segmented Tabs above High-Contrast Slate Card */}
+          <View style={[styles.rightColumnWrap, isWide && styles.rightPaneWide]}>
             <View style={styles.segmentedBar}>
               {tabs.map((tab) => {
                 const isActive = activeTab === tab;
+                const label = tab === 'NASA Photos' && isNarrow ? 'Photos' : tab;
                 return (
                   <TouchableOpacity
                     key={tab}
@@ -598,11 +600,22 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
                     onPress={() => setActiveTab(tab)}
                     activeOpacity={0.85}
                   >
-                    <Text style={[styles.segmentText, isActive && styles.segmentTextActive]}>{tab}</Text>
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        isNarrow && styles.segmentTextCompact,
+                        isActive && styles.segmentTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {label}
+                    </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
+
+            <View style={styles.rightPane}>
 
             {activeTab === 'Overview' && (
               <View style={styles.tabBody}>
@@ -786,6 +799,7 @@ export default function PlanetDetailScreen({ navigation, routeParams }: any) {
                 </View>
               </View>
             )}
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -900,6 +914,9 @@ const styles = StyleSheet.create({
     flex: 4,
     paddingRight: SPACING.md,
   },
+  rightColumnWrap: {
+    minWidth: 0,
+  },
   rightPane: {
     backgroundColor: COLORS.bgSurface,
     borderRadius: RADII.lg,
@@ -1011,24 +1028,30 @@ const styles = StyleSheet.create({
   },
   segmentedBar: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    backgroundColor: COLORS.bgPrimary,
+    flexWrap: 'nowrap',
+    backgroundColor: COLORS.bgSurface,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
     borderRadius: RADII.md,
     padding: 4,
     gap: 4,
-    marginBottom: SPACING.xl,
+    marginBottom: SPACING.md,
   },
   segmentBtn: {
-    flexGrow: 1,
-    paddingVertical: 10,
-    paddingHorizontal: SPACING.md,
+    flex: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 4,
     borderRadius: RADII.sm,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   segmentText: {
     color: COLORS.textSecondary,
     fontSize: 13,
     fontWeight: '700',
+  },
+  segmentTextCompact: {
+    fontSize: 11,
   },
   segmentTextActive: {
     color: COLORS.textInverse,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, useWindowDimensions } from 'react-native';
 import { COLORS, RADII, SPACING, SolBanner } from 'shared-ui';
 import { useProgressStore } from 'core-logic';
 import { planets } from '../data/planets';
@@ -18,6 +18,8 @@ const PLANET_NICKNAMES: Record<string, string> = {
 };
 
 export default function SpaceHubScreen({ navigation }: any) {
+  const { width } = useWindowDimensions();
+  const isMobile = width < 600;
   const progress = useProgressStore();
   const level1Stars = progress.levelStars['space-level-1'] ?? 0;
   const level2Stars = progress.levelStars['space-level-2'] ?? 0;
@@ -125,14 +127,18 @@ export default function SpaceHubScreen({ navigation }: any) {
 
         <Text style={styles.sectionTitle}>● PLANETS & WORLDS</Text>
 
-        <View style={styles.planetGrid}>
+        <View style={[styles.planetGrid, isMobile && styles.planetGridMobile]}>
           {planets.map((planet) => {
             const isExplored = progress.exploredPlanets.includes(planet.id);
             const stars = progress.planetStars[planet.id] ?? 0;
             return (
               <TouchableOpacity
                 key={planet.id}
-                style={[styles.planetCard, isExplored && styles.planetCardExplored]}
+                style={[
+                  styles.planetCard,
+                  isMobile ? styles.planetCardMobile : styles.planetCardDesktop,
+                  isExplored && styles.planetCardExplored,
+                ]}
                 onPress={() => navigation.navigate('PlanetDetail', { planetId: planet.id })}
                 activeOpacity={0.85}
               >
@@ -142,10 +148,14 @@ export default function SpaceHubScreen({ navigation }: any) {
                   </View>
                 ) : null}
 
-                <View style={styles.planetImageWrap}>
+                <View style={[styles.planetImageWrap, isMobile && styles.planetImageWrapMobile]}>
                   <Image
                     source={planet.imageSource}
-                    style={planet.id === 'saturn' ? styles.saturnImage : styles.planetImage}
+                    style={
+                      planet.id === 'saturn'
+                        ? [styles.saturnImage, isMobile && styles.saturnImageMobile]
+                        : [styles.planetImage, isMobile && styles.planetImageMobile]
+                    }
                     resizeMode="contain"
                   />
                 </View>
@@ -264,10 +274,10 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: SPACING.lg,
   },
+  planetGridMobile: {
+    gap: SPACING.md,
+  },
   planetCard: {
-    flexGrow: 1,
-    flexBasis: 190,
-    maxWidth: 265,
     backgroundColor: COLORS.bgSurface,
     borderRadius: RADII.lg,
     borderWidth: 1,
@@ -275,6 +285,17 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     alignItems: 'center',
     position: 'relative',
+  },
+  planetCardDesktop: {
+    flexGrow: 1,
+    flexBasis: 190,
+    maxWidth: 265,
+  },
+  planetCardMobile: {
+    width: '48%',
+    flexGrow: 0,
+    flexBasis: '48%',
+    padding: SPACING.md,
   },
   planetCardExplored: {
     borderColor: 'rgba(74, 222, 128, 0.45)',
@@ -302,14 +323,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: SPACING.md,
   },
+  planetImageWrapMobile: {
+    width: 84,
+    height: 84,
+  },
   planetImage: {
     width: 96,
     height: 96,
     borderRadius: 48,
   },
+  planetImageMobile: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+  },
   saturnImage: {
     width: 118,
     height: 96,
+  },
+  saturnImageMobile: {
+    width: 90,
+    height: 74,
   },
   planetName: {
     color: COLORS.textPrimary,
