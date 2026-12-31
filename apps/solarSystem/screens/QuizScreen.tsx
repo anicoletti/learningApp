@@ -1,20 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ImageBackground, StyleProp, ViewStyle, TextStyle } from 'react-native';
-import { quizQuestions } from '../data/quizData';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StyleProp, ViewStyle, TextStyle } from 'react-native';
+import { COLORS, RADII, SPACING, SolMascot } from 'shared-ui';
+import { useProgressStore, calculateQuizStars } from 'core-logic';
+import { selectQuizQuestions, QuizQuestion } from '../data/quizData';
 
-const SPACE_BG = 'https://images.unsplash.com/photo-1506318137071-a8e063b4bec0?q=80&w=3000&auto=format&fit=crop';
+export default function QuizScreen({ navigation, routeParams }: any) {
+  const planetId: string | undefined = routeParams?.planetId;
+  const recordQuizResult = useProgressStore((s) => s.recordQuizResult);
 
-export default function QuizScreen({ navigation }: any) {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [score, setScore] = useState(0);
-  const [activeQuestions, setActiveQuestions] = useState<any[]>([]);
+  const [activeQuestions, setActiveQuestions] = useState<QuizQuestion[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
-  
+
   const startQuiz = () => {
-    // Shuffle the full bank and slice 5
-    const shuffled = [...quizQuestions].sort(() => 0.5 - Math.random());
-    setActiveQuestions(shuffled.slice(0, 5));
+    setActiveQuestions(selectQuizQuestions(planetId, 5));
     setCurrentQuestionIndex(0);
     setScore(0);
     setShowResults(false);
@@ -23,63 +24,90 @@ export default function QuizScreen({ navigation }: any) {
 
   useEffect(() => {
     startQuiz();
-  }, []);
+  }, [planetId]);
 
   const question = activeQuestions[currentQuestionIndex];
-
   if (!question) return null;
 
+  const isCorrect = selectedAnswer === question.correctAnswer;
+
   const handleAnswer = (answer: string) => {
-    if (selectedAnswer) return; // Prevent multiple taps
-    
+    if (selectedAnswer) return;
     setSelectedAnswer(answer);
-    
-    const isCorrect = answer === question.correctAnswer;
-    if (isCorrect) {
-      setScore(score + 1);
+    if (answer === question.correctAnswer) {
+      setScore((prev) => prev + 1);
     }
-    
-    setTimeout(() => {
-      if (currentQuestionIndex < activeQuestions.length - 1) {
-        setCurrentQuestionIndex(currentQuestionIndex + 1);
-        setSelectedAnswer(null);
-      } else {
-        setShowResults(true);
-      }
-    }, 1000); // 1 second delay to see the result
   };
 
-  const restartQuiz = () => {
-    startQuiz();
+  const handleNext = () => {
+    if (currentQuestionIndex < activeQuestions.length - 1) {
+      setCurrentQuestionIndex((idx) => idx + 1);
+      setSelectedAnswer(null);
+    } else {
+      recordQuizResult('astronomy', score, activeQuestions.length, planetId);
+      setShowResults(true);
+    }
   };
+
+  const starsEarned = calculateQuizStars(score, activeQuestions.length);
+  const progressPct = ((currentQuestionIndex + (selectedAnswer ? 1 : 0)) / activeQuestions.length) * 100;
 
   return (
-    <ImageBackground source={{ uri: SPACE_BG }} style={styles.container}>
-      <View style={styles.darkOverlay} />
-
-      <View style={styles.content}>
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {showResults ? (
           <View style={styles.card}>
+            <SolMascot size="lg" variant="space" />
             <Text style={styles.title}>Quiz Complete!</Text>
-            <Text style={styles.scoreText}>You scored {score} out of {activeQuestions.length}</Text>
-            
-            <TouchableOpacity style={styles.actionButton} onPress={restartQuiz}>
-              <Text style={styles.actionButtonText}>Try Again</Text>
+            <View style={styles.starsRow}>
+              {[1, 2, 3].map((n) => (
+                <Text key={n} style={[styles.bigStar, n <= starsEarned ? styles.starGold : styles.starDim]}>
+                  ★
+                </Text>
+              ))}
+            </View>
+            <Text style={styles.scoreText}>
+              You scored {score} out of {activeQuestions.length}
+            </Text>
+            <Text style={styles.resultNote}>
+              {starsEarned === 3
+                ? 'Superstar Explorer! You mastered these space facts!'
+                : starsEarned === 2
+                  ? 'Great work! Try one more round for all 3 stars!'
+                  : 'Good start! Explore the planet cards and try again!'}
+            </Text>
+
+            <TouchableOpacity style={styles.actionButton} onPress={startQuiz} activeOpacity={0.85}>
+              <Text style={styles.actionButtonText}>Play Again</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.actionButton, styles.outlineButton]} onPress={() => navigation.navigate('Level1')}>
-              <Text style={styles.outlineButtonText}>Back to Orbit Map</Text>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.outlineButton]}
+              onPress={() => navigation.goBack()}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.outlineButtonText}>Back</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.card}>
-            <Text style={styles.progressText}>Question {currentQuestionIndex + 1} of {activeQuestions.length}</Text>
+            <View style={styles.topMetaRow}>
+              <Text style={styles.progressText}>
+                Question {currentQuestionIndex + 1} of {activeQuestions.length}
+              </Text>
+              <Text style={styles.scorePill}>Score: {score}</Text>
+            </View>
+
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
+            </View>
+
             <Text style={styles.questionText}>{question.question}</Text>
-            
+
             <View style={styles.optionsContainer}>
               {question.options.map((option: string, index: number) => {
                 let buttonStyle: StyleProp<ViewStyle> = styles.optionButton;
                 let textStyle: StyleProp<TextStyle> = styles.optionText;
-                
+
                 if (selectedAnswer) {
                   if (option === question.correctAnswer) {
                     buttonStyle = [styles.optionButton, styles.correctOption];
@@ -89,156 +117,221 @@ export default function QuizScreen({ navigation }: any) {
                     textStyle = [styles.optionText, styles.wrongText];
                   }
                 }
-                
+
                 return (
-                  <TouchableOpacity 
-                    key={index} 
-                    style={buttonStyle} 
+                  <TouchableOpacity
+                    key={index}
+                    style={buttonStyle}
                     onPress={() => handleAnswer(option)}
-                    activeOpacity={0.7}
+                    disabled={!!selectedAnswer}
+                    activeOpacity={0.75}
                   >
                     <Text style={textStyle}>{option}</Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
+
+            {selectedAnswer ? (
+              <View
+                style={[
+                  styles.feedbackBox,
+                  isCorrect ? styles.feedbackCorrect : styles.feedbackWrong,
+                ]}
+              >
+                <Text style={[styles.feedbackHeading, { color: isCorrect ? COLORS.success : COLORS.gold }]}>
+                  {isCorrect ? '✓ Spot On!' : `Not quite! The answer is ${question.correctAnswer}.`}
+                </Text>
+                <Text style={styles.feedbackBody}>{question.explanation}</Text>
+                <TouchableOpacity style={styles.nextButton} onPress={handleNext} activeOpacity={0.85}>
+                  <Text style={styles.nextButtonText}>
+                    {currentQuestionIndex < activeQuestions.length - 1 ? 'Next Question →' : 'See Results →'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
           </View>
         )}
-      </View>
-    </ImageBackground>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
-  darkOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-  },
-  closeHeaderButton: {
-    position: 'absolute',
-    top: 50,
-    right: 20,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 100,
-  },
-  closeHeaderButtonText: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
+  container: { flex: 1, backgroundColor: COLORS.bgPrimary },
   content: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: SPACING.xl,
   },
   card: {
     width: '100%',
-    maxWidth: 500,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 20,
-    padding: 30,
+    maxWidth: 580,
+    backgroundColor: COLORS.bgSurface,
+    borderRadius: RADII.lg,
+    padding: SPACING.xxl,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 10,
+    borderColor: COLORS.borderSubtle,
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  topMetaRow: {
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
   progressText: {
-    color: '#888',
-    fontSize: 14,
-    fontWeight: 'bold',
+    color: COLORS.textMuted,
+    fontSize: 13,
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 1.5,
-    marginBottom: 15,
+    letterSpacing: 1.2,
+  },
+  scorePill: {
+    color: COLORS.goldLight,
+    backgroundColor: 'rgba(251, 191, 36, 0.14)',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  progressTrack: {
+    width: '100%',
+    height: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: RADII.pill,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: COLORS.astronomy,
+    borderRadius: RADII.pill,
   },
   questionText: {
-    color: '#fff',
-    fontSize: 24,
-    fontWeight: 'bold',
+    color: COLORS.textPrimary,
+    fontSize: 22,
+    fontWeight: '800',
     textAlign: 'center',
-    marginBottom: 30,
-    lineHeight: 32,
+    marginVertical: SPACING.md,
+    lineHeight: 30,
   },
   optionsContainer: {
     width: '100%',
+    gap: SPACING.sm,
   },
   optionButton: {
     width: '100%',
     paddingVertical: 15,
-    paddingHorizontal: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderRadius: 12,
-    marginBottom: 15,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    paddingHorizontal: SPACING.lg,
+    backgroundColor: COLORS.bgSurfaceElevated,
+    borderRadius: RADII.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.borderSubtle,
     alignItems: 'center',
   },
   optionText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
+    color: COLORS.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
   },
   correctOption: {
-    backgroundColor: 'rgba(74, 222, 128, 0.2)',
-    borderColor: '#4ade80',
+    backgroundColor: 'rgba(74, 222, 128, 0.18)',
+    borderColor: COLORS.success,
   },
   correctText: {
-    color: '#4ade80',
+    color: COLORS.success,
   },
   wrongOption: {
-    backgroundColor: 'rgba(248, 113, 113, 0.2)',
-    borderColor: '#f87171',
+    backgroundColor: 'rgba(248, 113, 113, 0.18)',
+    borderColor: COLORS.danger,
   },
   wrongText: {
-    color: '#f87171',
+    color: COLORS.danger,
+  },
+  feedbackBox: {
+    width: '100%',
+    borderRadius: RADII.md,
+    padding: SPACING.lg,
+    borderWidth: 1,
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
+  },
+  feedbackCorrect: {
+    backgroundColor: 'rgba(74, 222, 128, 0.1)',
+    borderColor: 'rgba(74, 222, 128, 0.45)',
+  },
+  feedbackWrong: {
+    backgroundColor: 'rgba(251, 191, 36, 0.1)',
+    borderColor: 'rgba(251, 191, 36, 0.45)',
+  },
+  feedbackHeading: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  feedbackBody: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  nextButton: {
+    marginTop: SPACING.xs,
+    backgroundColor: COLORS.astronomy,
+    paddingVertical: 12,
+    borderRadius: RADII.pill,
+    alignItems: 'center',
+  },
+  nextButtonText: {
+    color: COLORS.textInverse,
+    fontSize: 15,
+    fontWeight: '900',
   },
   title: {
-    color: '#fff',
-    fontSize: 32,
-    fontWeight: 'bold',
-    marginBottom: 20,
+    color: COLORS.textPrimary,
+    fontSize: 28,
+    fontWeight: '900',
     textAlign: 'center',
   },
+  starsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  bigStar: { fontSize: 38 },
+  starGold: { color: COLORS.gold },
+  starDim: { color: 'rgba(255,255,255,0.18)' },
   scoreText: {
-    color: '#a78bfa',
-    fontSize: 22,
-    fontWeight: '600',
-    marginBottom: 40,
+    color: COLORS.astronomy,
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  resultNote: {
+    color: COLORS.textSecondary,
+    fontSize: 15,
+    textAlign: 'center',
+    marginBottom: SPACING.sm,
   },
   actionButton: {
-    backgroundColor: '#8b5cf6',
+    backgroundColor: COLORS.purple,
     width: '100%',
-    paddingVertical: 15,
-    borderRadius: 25,
+    paddingVertical: 14,
+    borderRadius: RADII.pill,
     alignItems: 'center',
-    marginBottom: 15,
   },
   actionButtonText: {
-    color: '#fff',
+    color: COLORS.textPrimary,
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '800',
   },
   outlineButton: {
     backgroundColor: 'transparent',
-    borderWidth: 2,
-    borderColor: '#8b5cf6',
+    borderWidth: 1.5,
+    borderColor: COLORS.borderStrong,
   },
   outlineButtonText: {
-    color: '#8b5cf6',
-    fontSize: 16,
-    fontWeight: 'bold',
-  }
+    color: COLORS.textSecondary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });

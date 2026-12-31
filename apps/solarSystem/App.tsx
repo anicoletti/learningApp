@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -15,6 +15,12 @@ import {
   getScreenMeta,
   getBackLabel,
 } from 'shared-ui';
+import {
+  useProgressStore,
+  getTotalStars,
+  getAstronomyStars,
+  getAnatomyStars,
+} from 'core-logic';
 
 import { planets } from './data/planets';
 import HomeScreen from './screens/HomeScreen';
@@ -56,6 +62,10 @@ export interface AppNavigation {
 
 export default function App() {
   const [navState, setNavState] = useState(() => createInitialNavState('Home'));
+  const progress = useProgressStore();
+  const totalStars = getTotalStars(progress);
+  const astronomyStars = getAstronomyStars(progress);
+  const anatomyStars = getAnatomyStars(progress);
 
   const navigate = (screenName: ScreenName, params: RouteParams = {}) => {
     setNavState((prev) => pushRoute(prev, screenName, params));
@@ -80,14 +90,57 @@ export default function App() {
     if (matched) {
       topBarTitle = matched.name;
     }
+  } else if (currentScreen === 'Quiz' && typeof routeParams.planetId === 'string') {
+    const matched = planets.find((p) => p.id === routeParams.planetId);
+    if (matched) {
+      topBarTitle = `${matched.name} Quiz`;
+    }
   }
+
+  useEffect(() => {
+    if (currentScreen !== 'Home' && currentScreen !== 'SpaceHub' && currentScreen !== 'AnatomyHub') {
+      progress.setLastActivity({
+        screen: currentScreen,
+        params: routeParams,
+        label: topBarTitle,
+      });
+    }
+  }, [currentScreen, JSON.stringify(routeParams)]);
+
+  const renderTopBarRight = () => {
+    if (currentScreen === 'Home') {
+      return (
+        <View style={styles.badgeRow}>
+          <StatBadge icon="⭐" label={`${totalStars} Stars`} tone="gold" />
+          <StatBadge
+            icon="🔥"
+            label={`${Math.max(1, progress.streakDays)} Day Streak`}
+            tone="neutral"
+          />
+        </View>
+      );
+    }
+    if (currentScreen === 'SpaceHub' || currentScreen === 'PlanetDetail' || currentScreen === 'Level1') {
+      return <StatBadge icon="⭐" label={`${astronomyStars} Stars`} tone="gold" />;
+    }
+    if (currentScreen === 'AnatomyHub') {
+      return (
+        <StatBadge
+          icon="⭐"
+          label={`${progress.completedAnatomyWeeks.length}/12 • ${anatomyStars} Stars`}
+          tone="gold"
+        />
+      );
+    }
+    return null;
+  };
 
   const renderScreen = () => {
     switch (currentScreen) {
       case 'Level1Game':
         return <Level1GameScreen navigation={navigation} />;
       case 'Quiz':
-        return <QuizScreen navigation={navigation} />;
+        return <QuizScreen navigation={navigation} routeParams={routeParams} />;
       case 'Level1':
         return <Level1Screen navigation={navigation} />;
       case 'PlanetDetail':
@@ -135,11 +188,7 @@ export default function App() {
         onBack={canGoBack(navState) ? goBack : undefined}
         backLabel={getBackLabel(navState)}
         accentColor={screenMeta.accent}
-        rightSlot={
-          currentScreen === 'Home' ? (
-            <StatBadge icon="⭐" label="Science Explorer" tone="gold" />
-          ) : null
-        }
+        rightSlot={renderTopBarRight()}
       />
       <View style={styles.screenBody}>
         <React.Suspense
@@ -163,6 +212,11 @@ const styles = StyleSheet.create({
   },
   screenBody: {
     flex: 1,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   loadingContainer: {
     flex: 1,

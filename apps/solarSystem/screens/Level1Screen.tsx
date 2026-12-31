@@ -9,7 +9,7 @@ export default function Level1Screen({ navigation }: any) {
   const [visiblePlanetIds, setVisiblePlanetIds] = useState<string[]>(['sun']);
   const scrollViewRef = useRef<ScrollView>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const scrollToPlanet = (orbitRadius: number) => {
     let xOffset = Math.max(0, orbitRadius - screenWidth / 2 + 200);
@@ -74,7 +74,7 @@ export default function Level1Screen({ navigation }: any) {
   });
 
   const isMobile = screenWidth < 768;
-  const mapScale = isMobile ? 1 : Math.max(1, useWindowDimensions().height / 600);
+  const mapScale = isMobile ? 1 : Math.max(1, screenHeight / 600);
 
   return (
     <View style={styles.container}>
@@ -214,12 +214,24 @@ export default function Level1Screen({ navigation }: any) {
                   </View>
                 )}
                 
-                <TouchableOpacity 
-                  style={styles.closeButton} 
-                  onPress={() => setSelectedPlanet(null)}
-                >
-                  <Text style={styles.closeButtonText}>Close</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  <TouchableOpacity
+                    style={[styles.closeButton, { backgroundColor: '#4FC3F7' }]}
+                    onPress={() => {
+                      const id = selectedPlanet.id;
+                      setSelectedPlanet(null);
+                      navigation.navigate('PlanetDetail', { planetId: id });
+                    }}
+                  >
+                    <Text style={[styles.closeButtonText, { color: '#0B1026' }]}>Full Details →</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.closeButton}
+                    onPress={() => setSelectedPlanet(null)}
+                  >
+                    <Text style={styles.closeButtonText}>Close</Text>
+                  </TouchableOpacity>
+                </View>
               </>
             )}
           </View>
