@@ -1,106 +1,310 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ImageBackground, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image } from 'react-native';
 import { COLORS, RADII, SPACING, SolBanner } from 'shared-ui';
+import { useProgressStore } from 'core-logic';
 import { planets } from '../data/planets';
 
-const SPACE_BG = 'https://images-assets.nasa.gov/image/NHQ202508030001/NHQ202508030001~orig.jpg';
+const PLANET_NICKNAMES: Record<string, string> = {
+  sun: 'The Living Star',
+  mercury: 'The Swift Planet',
+  venus: 'The Morning Star',
+  earth: 'Our Home World',
+  mars: 'The Red Planet',
+  jupiter: 'The Giant Planet',
+  saturn: 'The Ringed Planet',
+  uranus: 'The Ice Giant',
+  neptune: 'The Windy Giant',
+  pluto: 'The Dwarf World',
+};
 
 export default function SpaceHubScreen({ navigation }: any) {
-  const modules = [
-    { id: 'intro', title: 'Introduction to Our Solar System', desc: 'Learn the basics of our celestial neighborhood.' },
-    // { id: 'test_3d', title: '3D Test (R3F)', desc: 'Interactive 3D Solar System rendering with React Three Fiber.' },
-    // { id: 'test_2d', title: '2D Test (Phaser)', desc: 'Interactive 2D Solar System game engine rendering with Phaser.' },
-    { id: 'sun', title: 'The Sun', desc: 'Our Star' },
-    { id: 'mercury', title: 'Mercury', desc: 'The Swift Planet' },
-    { id: 'venus', title: 'Venus', desc: 'The Morning Star' },
-    { id: 'earth', title: 'Earth', desc: 'Our Home' },
-    { id: 'mars', title: 'Mars', desc: 'The Red Planet' },
-    { id: 'jupiter', title: 'Jupiter', desc: 'Giant of Gas' },
-    { id: 'saturn', title: 'Saturn', desc: 'The Ringed Planet' },
-    { id: 'uranus', title: 'Uranus', desc: 'The Ice Giant' },
-    { id: 'neptune', title: 'Neptune', desc: 'The Blue Planet' },
-    { id: 'pluto', title: 'Pluto & Dwarf Planets', desc: 'The Outer Reaches' },
-  ];
+  const progress = useProgressStore();
+  const level1Stars = progress.levelStars['space-level-1'] ?? 0;
+  const level2Stars = progress.levelStars['space-level-2'] ?? 0;
+  const level3Stars = progress.levelStars['space-level-3'] ?? 0;
+  const level4Stars = progress.levelStars['space-level-4'] ?? 0;
+
+  const renderStars = (count: number) => {
+    return (
+      <View style={styles.starsRow}>
+        {[1, 2, 3].map((n) => (
+          <Text key={n} style={[styles.starGlyph, n <= count ? styles.starEarned : styles.starEmpty]}>
+            ★
+          </Text>
+        ))}
+      </View>
+    );
+  };
 
   return (
-    <ImageBackground source={{ uri: SPACE_BG }} style={styles.container}>
-      <View style={styles.darkOverlay} />
-      <View style={styles.inner}>
-        <View style={styles.bannerWrapper}>
-          <SolBanner
-            variant="space"
-            compact
-            message="Hey, Explorer! Select a planet to inspect its facts, atmosphere, and NASA photos."
-          />
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+        {/* Top Mission Progression Strip + Quick Actions */}
+        <View style={styles.missionBar}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.levelsRow}>
+            <TouchableOpacity
+              style={[styles.levelCard, styles.levelActive]}
+              onPress={() => navigation.navigate('Level1')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.levelTitle}>Level 1: Meet the Neighbors</Text>
+              <View style={styles.levelMetaRow}>
+                <Text style={styles.levelScore}>{level1Stars}/3</Text>
+                {renderStars(level1Stars)}
+              </View>
+            </TouchableOpacity>
+
+            <View style={[styles.levelCard, styles.levelLocked]}>
+              <Text style={styles.levelLockedText}>🔒 Level 2: Fun Facts</Text>
+              <Text style={styles.levelSubMeta}>{level2Stars > 0 ? `${level2Stars}/3 ★` : 'Coming in Phase 4'}</Text>
+            </View>
+
+            <View style={[styles.levelCard, styles.levelLocked]}>
+              <Text style={styles.levelLockedText}>🔒 Level 3: Orbital Speed</Text>
+              <Text style={styles.levelSubMeta}>{level3Stars > 0 ? `${level3Stars}/3 ★` : 'Coming in Phase 4'}</Text>
+            </View>
+
+            <View style={[styles.levelCard, styles.levelLocked]}>
+              <Text style={styles.levelLockedText}>🔒 Level 4: Build a Planet</Text>
+              <Text style={styles.levelSubMeta}>{level4Stars > 0 ? `${level4Stars}/3 ★` : 'Coming in Phase 4'}</Text>
+            </View>
+          </ScrollView>
+
+          <View style={styles.quickActions}>
+            <TouchableOpacity
+              style={[styles.actionPill, { backgroundColor: COLORS.gold }]}
+              onPress={() => navigation.navigate('Quiz')}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.actionPillText, { color: COLORS.textInverse }]}>Take Quiz</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.actionPill, { backgroundColor: COLORS.purple }]}
+              onPress={() => navigation.navigate('Level1Game')}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.actionPillText, { color: COLORS.textPrimary }]}>🪐 Orbit Game</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.actionPill, { backgroundColor: COLORS.astronomy }]}
+              onPress={() => navigation.navigate('SolarSystem3D')}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.actionPillText, { color: COLORS.textInverse }]}>🌐 3D Space View</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        <Text style={styles.sectionTitle}>ASTRONOMY MODULES</Text>
+        <Text style={styles.sectionTitle}>● PLANETS & WORLDS</Text>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scrollContainer}>
-          {modules.map((m, index) => {
-            const planetData = planets.find((p) => p.id === m.id);
+        <View style={styles.planetGrid}>
+          {planets.map((planet) => {
+            const isExplored = progress.exploredPlanets.includes(planet.id);
+            const stars = progress.planetStars[planet.id] ?? 0;
             return (
               <TouchableOpacity
-                key={m.id}
-                style={styles.cardWrapper}
-                onPress={() => {
-                  if (m.id === 'intro') navigation.navigate('Level1');
-                  else if (m.id === 'test_3d') navigation.navigate('SolarSystem3D');
-                  else if (m.id === 'test_2d') navigation.navigate('SolarSystem2D');
-                  else navigation.navigate('PlanetDetail', { planetId: m.id });
-                }}
+                key={planet.id}
+                style={[styles.planetCard, isExplored && styles.planetCardExplored]}
+                onPress={() => navigation.navigate('PlanetDetail', { planetId: planet.id })}
+                activeOpacity={0.85}
               >
-                <View style={styles.card}>
+                {isExplored ? (
+                  <View style={styles.checkBadge}>
+                    <Text style={styles.checkText}>✓</Text>
+                  </View>
+                ) : null}
+
+                <View style={styles.planetImageWrap}>
                   <Image
-                    source={planetData?.imageSource || { uri: SPACE_BG }}
-                    style={[
-                      StyleSheet.absoluteFillObject,
-                      { width: '100%', height: '100%', opacity: 0.8 },
-                      planetData && m.id !== 'sun'
-                        ? { transform: [{ scale: 2.2 }, { translateX: -15 }, { translateY: -15 }] }
-                        : null,
-                    ]}
-                    resizeMode={planetData ? 'contain' : 'cover'}
+                    source={planet.imageSource}
+                    style={planet.id === 'saturn' ? styles.saturnImage : styles.planetImage}
+                    resizeMode="contain"
                   />
-                  <View style={styles.cardDarkOverlay} />
-                  <Text style={styles.cardLevel}>MODULE {index + 1}</Text>
-                  <Text style={styles.cardTitle}>{m.title}</Text>
-                  <Text style={styles.cardDesc}>{m.desc}</Text>
                 </View>
+
+                <Text style={styles.planetName}>{planet.name}</Text>
+                <Text style={styles.planetNick}>{PLANET_NICKNAMES[planet.id] ?? planet.type}</Text>
+                {renderStars(stars)}
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
-      </View>
-    </ImageBackground>
+        </View>
+
+        <View style={styles.solFooter}>
+          <SolBanner
+            variant="space"
+            compact
+            message="Tap any world to inspect its atmosphere, moons, and real NASA photos, or launch 3D Space View!"
+          />
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgPrimary },
-  darkOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(11, 16, 38, 0.55)' },
-  inner: { flex: 1, padding: SPACING.xl },
-  bannerWrapper: { marginBottom: SPACING.xl },
-  sectionTitle: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: 1.8,
-    marginBottom: SPACING.lg,
+  scrollBody: {
+    padding: SPACING.xl,
+    paddingBottom: SPACING.xxl * 2,
+    maxWidth: 1180,
+    width: '100%',
+    alignSelf: 'center',
   },
-  scrollContainer: { flexGrow: 0 },
-  cardWrapper: {
-    width: 220,
-    height: 300,
+  missionBar: {
+    backgroundColor: COLORS.bgSurface,
     borderRadius: RADII.lg,
-    marginRight: SPACING.xl,
-    overflow: 'hidden',
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
+    padding: SPACING.md,
+    marginBottom: SPACING.xl,
+    gap: SPACING.md,
   },
-  card: { flex: 1, padding: SPACING.xl, justifyContent: 'flex-end', backgroundColor: 'transparent' },
-  cardDarkOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(10, 10, 20, 0.65)' },
-  cardLevel: { color: COLORS.astronomy, fontSize: 13, fontWeight: '800', marginBottom: 5, zIndex: 2 },
-  cardTitle: { color: COLORS.textPrimary, fontSize: 22, fontWeight: '800', marginBottom: 8, zIndex: 2 },
-  cardDesc: { color: COLORS.textSecondary, fontSize: 12, marginBottom: 8, zIndex: 2 },
+  levelsRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  levelCard: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    minWidth: 175,
+    justifyContent: 'center',
+  },
+  levelActive: {
+    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    borderColor: COLORS.astronomy,
+  },
+  levelLocked: {
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: COLORS.borderSubtle,
+  },
+  levelTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  levelLockedText: {
+    color: COLORS.textMuted,
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  levelSubMeta: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+  },
+  levelMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  levelScore: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  quickActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  actionPill: {
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 9,
+    borderRadius: RADII.pill,
+  },
+  actionPillText: {
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  sectionTitle: {
+    color: COLORS.astronomy,
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 1.6,
+    marginBottom: SPACING.lg,
+  },
+  planetGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.lg,
+  },
+  planetCard: {
+    flexGrow: 1,
+    flexBasis: 190,
+    maxWidth: 265,
+    backgroundColor: COLORS.bgSurface,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    padding: SPACING.lg,
+    alignItems: 'center',
+    position: 'relative',
+  },
+  planetCardExplored: {
+    borderColor: 'rgba(74, 222, 128, 0.45)',
+  },
+  checkBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: COLORS.success,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkText: {
+    color: COLORS.textInverse,
+    fontWeight: '900',
+    fontSize: 13,
+  },
+  planetImageWrap: {
+    width: 112,
+    height: 112,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+  },
+  planetImage: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+  },
+  saturnImage: {
+    width: 118,
+    height: 96,
+  },
+  planetName: {
+    color: COLORS.textPrimary,
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  planetNick: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: SPACING.sm,
+  },
+  starsRow: {
+    flexDirection: 'row',
+    gap: 3,
+  },
+  starGlyph: {
+    fontSize: 15,
+  },
+  starEarned: {
+    color: COLORS.gold,
+  },
+  starEmpty: {
+    color: 'rgba(255, 255, 255, 0.2)',
+  },
+  solFooter: {
+    marginTop: SPACING.xxl,
+  },
 });

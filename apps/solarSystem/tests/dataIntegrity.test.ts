@@ -3,26 +3,37 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { quizQuestions } from '../data/quizData.ts';
+import { quizQuestions, selectQuizQuestions } from '../data/quizData.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(__dirname, '..');
 
 describe('solarSystem data and screen integrity', () => {
-  it('ensures every quiz question has a unique id, 4 options, and a valid correctAnswer', () => {
-    assert.ok(quizQuestions.length >= 15, 'Expected at least 15 quiz questions');
+  it('ensures every quiz question has a unique id, 4 options, valid correctAnswer, planetId, and explanation', () => {
+    assert.ok(quizQuestions.length >= 18, 'Expected at least 18 quiz questions');
     const seenIds = new Set<number>();
 
     for (const q of quizQuestions) {
       assert.equal(seenIds.has(q.id), false, `Duplicate quiz id: ${q.id}`);
       seenIds.add(q.id);
+      assert.ok(q.planetId.trim().length > 0, `Missing planetId for quiz id ${q.id}`);
       assert.ok(q.question.trim().length > 0, `Empty question text for id ${q.id}`);
+      assert.ok(q.explanation.trim().length > 10, `Missing explanation for quiz id ${q.id}`);
       assert.equal(q.options.length, 4, `Expected 4 options for quiz id ${q.id}`);
       assert.ok(
         q.options.includes(q.correctAnswer),
         `Correct answer "${q.correctAnswer}" not in options for quiz id ${q.id}`
       );
     }
+  });
+
+  it('selects targeted planet quiz questions when planetId is provided', () => {
+    const marsQuiz = selectQuizQuestions('mars', 5);
+    assert.equal(marsQuiz.length, 5);
+    assert.ok(
+      marsQuiz.some((q) => q.planetId === 'mars'),
+      'Expected Mars quiz to include Mars-specific questions'
+    );
   });
 
   it('ensures App.tsx only imports existing screen files', () => {

@@ -1,540 +1,1066 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ImageBackground, ScrollView, Platform, Image, TouchableOpacity, Modal } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Image,
+  TouchableOpacity,
+  Modal,
+  useWindowDimensions,
+} from 'react-native';
+import { COLORS, RADII, SPACING, SolMascot } from 'shared-ui';
+import { useProgressStore } from 'core-logic';
 import { planets } from '../data/planets';
 
-const SPACE_BG = 'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f41?q=80&w=3000&auto=format&fit=crop';
+interface CompItem {
+  val: number;
+  label: string;
+  color: string;
+}
 
-const PLANET_DETAILS: Record<string, any> = {
+interface MissionItem {
+  year: string;
+  name: string;
+  desc: string;
+  highlight?: string;
+}
+
+interface GalleryItem {
+  url: string;
+  desc: string;
+}
+
+interface PlanetDetailRecord {
+  nickname: string;
+  kidAnalogy: string;
+  comp: CompItem[];
+  trace: string;
+  atmosphereDetails: {
+    temperature: string;
+    pressure: string;
+    wind: string;
+    features: string;
+  };
+  data: {
+    diameter: string;
+    mass: string;
+    moons: string;
+    orbit: string;
+    day: string;
+    distance: string;
+    lightTime: string;
+    gravity: string;
+  };
+  moonsList: string[];
+  history: MissionItem[];
+  gallery: GalleryItem[];
+}
+
+const PLANET_DETAILS: Record<string, PlanetDetailRecord> = {
   mercury: {
+    nickname: 'The Swift Planet • Rocky World',
+    kidAnalogy: 'A year on Mercury is only 88 Earth days, so you would celebrate 4 birthdays every Earth year!',
     comp: [
-      { val: 42, label: 'Oxygen', color: '#4FC3F7' }, 
+      { val: 42, label: 'Oxygen', color: '#4FC3F7' },
       { val: 29, label: 'Sodium', color: '#FFD54F' },
-      { val: 22, label: 'Hydrogen', color: '#81C784' }
+      { val: 22, label: 'Hydrogen', color: '#81C784' },
     ],
     trace: 'Helium (6%), Potassium, Argon',
     atmosphereDetails: {
       temperature: '-173°C to 427°C',
       pressure: 'Trace (Exosphere)',
-      wind: 'N/A',
-      features: 'None (no significant atmosphere)'
+      wind: 'None',
+      features: 'No thick atmosphere to trap heat',
     },
-    data: { diameter: '4,879 km', mass: '0.055 Earths', moons: '0', orbit: '88 days', day: '59 Earth days', distance: '57.9 million km', lightTime: '3.2 minutes', gravity: '3.7 m/s²' },
-    moonsList: ['Mercury has no moons because it is too close to the Sun! Its gravity is too weak to hold onto a moon against the immense gravitational pull of the Sun.'],
+    data: {
+      diameter: '4,879 km',
+      mass: '0.055 Earths',
+      moons: '0',
+      orbit: '88 days',
+      day: '59 Earth days',
+      distance: '57.9M km',
+      lightTime: '3.2 min',
+      gravity: '3.7 m/s²',
+    },
+    moonsList: ['Mercury has no moons because the nearby Sun pulls everything strongly with its gravity.'],
     history: [
-      { year: '14th Cent. BC', name: 'Assyrians', desc: 'First recorded observations.' },
-      { year: '1974-1975', name: 'Mariner 10', desc: 'First spacecraft to visit Mercury.' },
-      { year: '2004-2015', name: 'MESSENGER', desc: 'First orbiter, mapped 100% of the surface.' },
-      { year: '2018-Present', name: 'BepiColombo', desc: 'En route, joint ESA/JAXA mission.' }
+      { year: '14th Cent. BC', name: 'Assyrians', desc: 'First recorded observations of Mercury in the sky.', highlight: 'Ancient astronomers tracked Mercury as both a morning and evening star.' },
+      { year: '1974-1975', name: 'Mariner 10', desc: 'First spacecraft to fly past Mercury.', highlight: 'Photographed almost half of Mercury and revealed its cratered surface.' },
+      { year: '2004-2015', name: 'MESSENGER', desc: 'First orbiter to map 100% of Mercury.', highlight: 'Discovered water ice hidden inside permanently shadowed polar craters!' },
+      { year: '2018-Present', name: 'BepiColombo', desc: 'Joint ESA/JAXA spacecraft cruising to Mercury.', highlight: 'Carries two separate orbiters to study Mercury\'s magnetic field and crust.' },
     ],
     gallery: [
-      { url: 'https://images-assets.nasa.gov/image/PIA13477/PIA13477~medium.jpg', desc: 'Long Scarps on Mercury Tell of the Planet\'s Unique History' },
-      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001918/GSFC_20171208_Archive_e001918~small.jpg', desc: 'From Orbit, Looking toward Mercury\'s Horizon' },
-      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001625/GSFC_20171208_Archive_e001625~small.jpg', desc: 'Happy Little Crater on Mercury' }
-    ]
+      { url: 'https://images-assets.nasa.gov/image/PIA13477/PIA13477~medium.jpg', desc: "Long Scarps on Mercury Tell of the Planet's Unique History" },
+      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001918/GSFC_20171208_Archive_e001918~small.jpg', desc: "From Orbit, Looking toward Mercury's Horizon" },
+      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001625/GSFC_20171208_Archive_e001625~small.jpg', desc: 'Happy Little Crater on Mercury' },
+    ],
   },
   venus: {
+    nickname: 'The Morning Star • Hottest World',
+    kidAnalogy: 'Venus is hotter than a pizza oven at 462°C, and the Sun rises in the west because it spins backwards!',
     comp: [
-      { val: 96.5, label: 'Carbon Dioxide', color: '#FFB74D' }, 
-      { val: 3.5, label: 'Nitrogen', color: '#64B5F6' }
+      { val: 96.5, label: 'Carbon Dioxide', color: '#FFB74D' },
+      { val: 3.5, label: 'Nitrogen', color: '#64B5F6' },
     ],
     trace: 'Sulfur dioxide, Argon, Water vapor',
     atmosphereDetails: {
       temperature: '462°C (average)',
-      pressure: '92 times Earth\'s pressure',
+      pressure: "92x Earth's pressure",
       wind: 'Up to 360 km/h',
-      features: 'Thick sulfuric acid clouds, polar vortexes'
+      features: 'Thick sulfuric acid clouds and polar vortexes',
     },
-    data: { diameter: '12,104 km', mass: '0.815 Earths', moons: '0', orbit: '225 days', day: '243 Earth days', distance: '108.2 million km', lightTime: '6.0 minutes', gravity: '8.87 m/s²' },
-    moonsList: ['Venus has no moons. Scientists believe it may have had a moon in the distant past that crashed back into the planet!'],
+    data: {
+      diameter: '12,104 km',
+      mass: '0.815 Earths',
+      moons: '0',
+      orbit: '225 days',
+      day: '243 Earth days',
+      distance: '108.2M km',
+      lightTime: '6.0 min',
+      gravity: '8.87 m/s²',
+    },
+    moonsList: ['Venus has no moons today.'],
     history: [
-      { year: '17th Cent.', name: 'Galileo', desc: 'First observed the phases of Venus.' },
-      { year: '1962', name: 'Mariner 2', desc: 'First successful planetary flyby.' },
-      { year: '1970', name: 'Venera 7', desc: 'First successful landing on another planet.' },
-      { year: '1989-1994', name: 'Magellan', desc: 'High-resolution radar mapping.' },
-      { year: '2015-Present', name: 'Akatsuki', desc: 'Climate orbiter studying the atmosphere.' }
+      { year: '1610', name: 'Galileo', desc: 'Observed the phases of Venus through a telescope.', highlight: 'Proved that Venus orbits the Sun rather than Earth.' },
+      { year: '1962', name: 'Mariner 2', desc: 'First successful flyby of another planet.', highlight: 'Measured Venus\'s scorching surface temperatures for the first time.' },
+      { year: '1970', name: 'Venera 7', desc: 'First spacecraft to land and transmit from another planet.', highlight: 'Survived 23 minutes under crushing Venusian air pressure!' },
+      { year: '1989-1994', name: 'Magellan', desc: 'Mapped Venus through clouds using radar.', highlight: 'Revealed thousands of volcanoes and vast lava plains.' },
     ],
     gallery: [
       { url: 'https://images-assets.nasa.gov/image/PIA00110/PIA00110~medium.jpg', desc: 'Four Views of Venus High Pass Filter' },
-      { url: 'https://images-assets.nasa.gov/image/iss006e48523/iss006e48523~medium.jpg', desc: 'View of crescent moon and the planet Venus' }
-    ]
-  },
-  jupiter: {
-    comp: [
-      { val: 89.8, label: 'Hydrogen', color: '#E57373' }, 
-      { val: 10.2, label: 'Helium', color: '#FFF176' }
+      { url: 'https://images-assets.nasa.gov/image/iss006e48523/iss006e48523~medium.jpg', desc: 'View of crescent moon and the planet Venus' },
     ],
-    trace: 'Methane, Ammonia, Water',
-    atmosphereDetails: {
-      temperature: '-145°C (average)',
-      pressure: '>1000 atm deep inside',
-      wind: 'Up to 600 km/h',
-      features: 'Great Red Spot, banded cloud layers, auroras'
-    },
-    data: { diameter: '139,820 km', mass: '318 Earths', moons: '95+', orbit: '11.86 yrs', day: '9.93 hrs', distance: '778.5 million km', lightTime: '43.2 minutes', gravity: '24.79 m/s²' },
-    moonsList: ['Io', 'Europa', 'Ganymede', 'Callisto', '...and 91 more!'],
-    history: [{ year: '2016-Present', name: 'Juno', desc: 'Mapping gravity and magnetic fields' }],
-    gallery: []
   },
   earth: {
+    nickname: 'Our Home World • Ocean Planet',
+    kidAnalogy: 'Earth zooms around the Sun at 107,000 km/h while keeping our oceans and air safely in place!',
     comp: [
-      { val: 78, label: 'Nitrogen', color: '#64B5F6' }, 
+      { val: 78, label: 'Nitrogen', color: '#64B5F6' },
       { val: 21, label: 'Oxygen', color: '#4FC3F7' },
-      { val: 1, label: 'Argon', color: '#81C784' }
+      { val: 1, label: 'Argon', color: '#81C784' },
     ],
     trace: 'Carbon dioxide, Neon, Helium',
     atmosphereDetails: {
       temperature: '-89°C to 58°C',
       pressure: '1 atm (Sea level)',
       wind: 'Up to 400 km/h',
-      features: 'Clouds, weather systems, auroras'
+      features: 'Liquid water clouds, weather systems, auroras',
     },
-    data: { diameter: '12,742 km', mass: '1 Earth', moons: '1', orbit: '365.25 days', day: '24 hrs', distance: '149.6 million km', lightTime: '8.3 minutes', gravity: '9.8 m/s²' },
+    data: {
+      diameter: '12,742 km',
+      mass: '1 Earth',
+      moons: '1 (Moon)',
+      orbit: '365.25 days',
+      day: '24 hrs',
+      distance: '149.6M km',
+      lightTime: '8.3 min',
+      gravity: '9.8 m/s²',
+    },
     moonsList: ['The Moon (Luna)'],
     history: [
-      { year: '4.5 Billion Years Ago', name: 'Formation', desc: 'Earth forms from the solar nebula.' },
-      { year: '1957', name: 'Sputnik 1', desc: 'First artificial satellite orbits Earth.' },
-      { year: '1961', name: 'Yuri Gagarin', desc: 'First human to orbit the Earth.' }
+      { year: '4.5B yrs ago', name: 'Formation', desc: 'Earth formed from dust and rock around the young Sun.', highlight: 'Liquid oceans appeared early and made life possible.' },
+      { year: '1957', name: 'Sputnik 1', desc: 'First artificial satellite launched into orbit.', highlight: 'Marked the start of the Space Age.' },
+      { year: '1961', name: 'Yuri Gagarin', desc: 'First human to orbit Earth.', highlight: 'Completed one orbit in 108 minutes aboard Vostok 1.' },
+      { year: '1998-Present', name: 'ISS', desc: 'International Space Station orbits 400 km above us.', highlight: 'Astronauts aboard the ISS see 16 sunrises every day!' },
     ],
     gallery: [
       { url: 'https://images-assets.nasa.gov/image/PIA18033/PIA18033~medium.jpg', desc: 'Blue Marble: Earth from Space' },
-      { url: 'https://images-assets.nasa.gov/image/iss064e022067/iss064e022067~medium.jpg', desc: 'Earth from the International Space Station' }
-    ]
+      { url: 'https://images-assets.nasa.gov/image/iss064e022067/iss064e022067~medium.jpg', desc: 'Earth from the International Space Station' },
+    ],
   },
   mars: {
+    nickname: 'The Red Planet • Rocky Terrestrial World',
+    kidAnalogy: 'You could jump nearly 3 times higher on Mars than on Earth because Mars has much weaker gravity!',
     comp: [
-      { val: 95.3, label: 'Carbon Dioxide', color: '#FFB74D' }, 
-      { val: 2.7, label: 'Nitrogen', color: '#64B5F6' },
-      { val: 1.6, label: 'Argon', color: '#81C784' }
+      { val: 95.3, label: 'CO₂', color: '#F87171' },
+      { val: 2.7, label: 'Nitrogen', color: '#38BDF8' },
+      { val: 1.6, label: 'Argon', color: '#A78BFA' },
     ],
     trace: 'Oxygen, Carbon monoxide, Water vapor',
     atmosphereDetails: {
       temperature: '-153°C to 20°C',
       pressure: '0.006 atm (Very thin)',
       wind: 'Up to 100 km/h',
-      features: 'Global dust storms, polar ice caps'
+      features: 'Planet-wide dust storms and icy polar caps',
     },
-    data: { diameter: '6,779 km', mass: '0.107 Earths', moons: '2', orbit: '687 days', day: '24.6 hrs', distance: '227.9 million km', lightTime: '12.6 minutes', gravity: '3.7 m/s²' },
+    data: {
+      diameter: '6,779 km',
+      mass: '0.107 Earths',
+      moons: '2 (Phobos & Deimos)',
+      orbit: '687 days',
+      day: '24.6 hrs',
+      distance: '227.9M km',
+      lightTime: '12.6 min',
+      gravity: '3.7 m/s²',
+    },
     moonsList: ['Phobos', 'Deimos'],
     history: [
-      { year: '1976', name: 'Viking 1 & 2', desc: 'First successful Mars landings.' },
-      { year: '2012', name: 'Curiosity', desc: 'Rover lands in Gale Crater.' },
-      { year: '2021', name: 'Perseverance', desc: 'Rover lands in Jezero Crater to seek signs of ancient life.' }
+      { year: '1976', name: 'Viking 1 & 2', desc: 'First successful NASA Mars landers.', highlight: 'Sent back the first clear color photos from the Martian surface.' },
+      { year: '2012', name: 'Curiosity Rover', desc: 'Nuclear-powered rover exploring Gale Crater.', highlight: 'Found evidence of ancient freshwater lakes on Mars.' },
+      { year: '2021', name: 'Perseverance & Ingenuity', desc: 'Rover and first helicopter to fly on another planet!', highlight: 'Ingenuity completed 72 powered flights in Mars\'s thin air.' },
     ],
     gallery: [
-      { url: 'https://images-assets.nasa.gov/image/S91-32389/S91-32389~medium.jpg', desc: 'Composite image of the planet Mars taken by Hubble Space Telescope' },
-      { url: 'https://images-assets.nasa.gov/image/PIA10376/PIA10376~small.jpg', desc: 'Mars Radar Opens a Planet\'s Third Dimension' },
-      { url: 'https://images-assets.nasa.gov/image/PIA01253/PIA01253~small.jpg', desc: 'Springtime on Mars: Hubble Best View of the Red Planet' }
-    ]
+      { url: 'https://images-assets.nasa.gov/image/S91-32389/S91-32389~medium.jpg', desc: 'Composite view of Mars by Hubble Space Telescope' },
+      { url: 'https://images-assets.nasa.gov/image/PIA10376/PIA10376~small.jpg', desc: "Mars Radar Opens a Planet's Third Dimension" },
+      { url: 'https://images-assets.nasa.gov/image/PIA01253/PIA01253~small.jpg', desc: 'Springtime on Mars: Hubble View of the Red Planet' },
+    ],
+  },
+  jupiter: {
+    nickname: 'The Giant Planet • Gas Giant',
+    kidAnalogy: 'Jupiter spins so fast that its day is less than 10 hours, yet over 1,300 Earths could fit inside it!',
+    comp: [
+      { val: 89.8, label: 'Hydrogen', color: '#E57373' },
+      { val: 10.2, label: 'Helium', color: '#FFF176' },
+    ],
+    trace: 'Methane, Ammonia, Water vapor',
+    atmosphereDetails: {
+      temperature: '-145°C (cloud tops)',
+      pressure: '>1,000 atm deep inside',
+      wind: 'Up to 600 km/h',
+      features: 'Great Red Spot, colorful cloud bands, bright auroras',
+    },
+    data: {
+      diameter: '139,820 km',
+      mass: '318 Earths',
+      moons: '95+',
+      orbit: '11.86 yrs',
+      day: '9.93 hrs',
+      distance: '778.5M km',
+      lightTime: '43.2 min',
+      gravity: '24.79 m/s²',
+    },
+    moonsList: ['Io', 'Europa', 'Ganymede', 'Callisto', '...and 91 more!'],
+    history: [
+      { year: '1610', name: 'Galileo', desc: 'Discovered Jupiter\'s four largest moons.', highlight: 'Io, Europa, Ganymede, and Callisto are called the Galilean moons.' },
+      { year: '1979', name: 'Voyager 1 & 2', desc: 'Revealed active volcanoes on Io and Jupiter\'s faint rings.', highlight: 'Took close-up time-lapse movies of the Great Red Spot.' },
+      { year: '2016-Present', name: 'Juno', desc: 'Polar orbiter studying Jupiter\'s deep interior and storms.', highlight: 'Captured jaw-dropping swirling blue cyclones at Jupiter\'s poles.' },
+    ],
+    gallery: [
+      { url: 'https://images-assets.nasa.gov/image/PIA22946/PIA22946~medium.jpg', desc: 'Jupiter Marble: Swirling Clouds Captured by NASA Juno' },
+      { url: 'https://images-assets.nasa.gov/image/PIA02873/PIA02873~medium.jpg', desc: 'Jupiter and Its Moon Europa Seen by Cassini' },
+      { url: 'https://images-assets.nasa.gov/image/PIA21974/PIA21974~medium.jpg', desc: 'Close-Up of Jupiter\'s Great Red Spot from Juno' },
+    ],
   },
   saturn: {
+    nickname: 'The Ringed Planet • Gas Giant',
+    kidAnalogy: 'Saturn is less dense than water! If you had an ocean big enough, Saturn would actually float!',
     comp: [
-      { val: 96.3, label: 'Hydrogen', color: '#E57373' }, 
-      { val: 3.2, label: 'Helium', color: '#FFF176' }
+      { val: 96.3, label: 'Hydrogen', color: '#E57373' },
+      { val: 3.2, label: 'Helium', color: '#FFF176' },
     ],
     trace: 'Methane, Ammonia',
     atmosphereDetails: {
       temperature: '-178°C (average)',
-      pressure: '>1000 atm deep inside',
+      pressure: '>1,000 atm deep inside',
       wind: 'Up to 1,800 km/h',
-      features: 'Hexagon-shaped storm at the north pole'
+      features: 'Giant six-sided hexagon jet stream at the north pole',
     },
-    data: { diameter: '116,460 km', mass: '95 Earths', moons: '146', orbit: '29.4 yrs', day: '10.7 hrs', distance: '1.4 billion km', lightTime: '80 minutes', gravity: '10.44 m/s²' },
+    data: {
+      diameter: '116,460 km',
+      mass: '95 Earths',
+      moons: '146',
+      orbit: '29.4 yrs',
+      day: '10.7 hrs',
+      distance: '1.4B km',
+      lightTime: '80 min',
+      gravity: '10.44 m/s²',
+    },
     moonsList: ['Titan', 'Enceladus', 'Mimas', '...and 143 more!'],
     history: [
-      { year: '1610', name: 'Galileo', desc: 'First observed Saturn\'s rings.' },
-      { year: '2004-2017', name: 'Cassini', desc: 'Orbited Saturn and studied its rings and moons in unprecedented detail.' }
+      { year: '1610', name: 'Galileo', desc: 'First spotted Saturn\'s rings through an early telescope.', highlight: 'At first he thought Saturn had two "ears" or side moons!' },
+      { year: '2004-2017', name: 'Cassini-Huygens', desc: 'Orbited Saturn for 13 years and landed on moon Titan.', highlight: 'Discovered icy water geysers erupting from moon Enceladus.' },
     ],
     gallery: [
-      { url: 'https://images-assets.nasa.gov/image/PIA08255/PIA08255~small.jpg', desc: 'Penumbral Fade on Saturn\'s rings' },
-      { url: 'https://images-assets.nasa.gov/image/PIA11141/PIA11141~small.jpg', desc: 'Saturn\'s Rings in stunning detail from Cassini' }
-    ]
+      { url: 'https://images-assets.nasa.gov/image/PIA08255/PIA08255~small.jpg', desc: "Penumbral Fade on Saturn's rings" },
+      { url: 'https://images-assets.nasa.gov/image/PIA11141/PIA11141~small.jpg', desc: "Saturn's Rings in stunning detail from Cassini" },
+    ],
   },
   uranus: {
+    nickname: 'The Ice Giant • Sideways Spinner',
+    kidAnalogy: 'Because Uranus rolls on its side, each pole gets 42 straight years of sunlight followed by 42 years of winter!',
     comp: [
-      { val: 82.5, label: 'Hydrogen', color: '#E57373' }, 
+      { val: 82.5, label: 'Hydrogen', color: '#E57373' },
       { val: 15.2, label: 'Helium', color: '#FFF176' },
-      { val: 2.3, label: 'Methane', color: '#4FC3F7' }
+      { val: 2.3, label: 'Methane', color: '#4FC3F7' },
     ],
     trace: 'Ammonia, Water',
     atmosphereDetails: {
       temperature: '-224°C',
       pressure: 'High pressure deep inside',
       wind: 'Up to 900 km/h',
-      features: 'Featureless blue-green disk, extreme seasonal changes'
+      features: 'Pale cyan methane haze and 13 faint rings',
     },
-    data: { diameter: '50,724 km', mass: '14 Earths', moons: '28', orbit: '84 yrs', day: '17.2 hrs', distance: '2.9 billion km', lightTime: '160 minutes', gravity: '8.69 m/s²' },
+    data: {
+      diameter: '50,724 km',
+      mass: '14 Earths',
+      moons: '28',
+      orbit: '84 yrs',
+      day: '17.2 hrs',
+      distance: '2.9B km',
+      lightTime: '160 min',
+      gravity: '8.69 m/s²',
+    },
     moonsList: ['Titania', 'Oberon', 'Umbriel', 'Ariel', 'Miranda', '...and 23 more!'],
     history: [
-      { year: '1781', name: 'William Herschel', desc: 'Discovered Uranus with a telescope.' },
-      { year: '1986', name: 'Voyager 2', desc: 'First and only spacecraft to visit Uranus.' }
+      { year: '1781', name: 'William Herschel', desc: 'First planet discovered using a telescope.', highlight: 'Doubled the known size of our solar system overnight!' },
+      { year: '1986', name: 'Voyager 2', desc: 'Only spacecraft to visit Uranus so far.', highlight: 'Discovered 10 new moons and two faint rings during its flyby.' },
     ],
     gallery: [
       { url: 'https://images-assets.nasa.gov/image/PIA01282/PIA01282~small.jpg', desc: 'Hubble Observes the Planet Uranus' },
-      { url: 'https://images-assets.nasa.gov/image/PIA18182/PIA18182~medium.jpg', desc: 'Uranus as seen by NASA Voyager 2' }
-    ]
+      { url: 'https://images-assets.nasa.gov/image/PIA18182/PIA18182~medium.jpg', desc: 'Uranus as seen by NASA Voyager 2' },
+    ],
   },
   neptune: {
+    nickname: 'The Windy Giant • Deep Blue World',
+    kidAnalogy: 'Neptune is so far away that it completed its very first full orbit since its 1846 discovery in 2011!',
     comp: [
-      { val: 80, label: 'Hydrogen', color: '#E57373' }, 
+      { val: 80, label: 'Hydrogen', color: '#E57373' },
       { val: 19, label: 'Helium', color: '#FFF176' },
-      { val: 1.5, label: 'Methane', color: '#4FC3F7' }
+      { val: 1.5, label: 'Methane', color: '#4FC3F7' },
     ],
     trace: 'Ammonia, Water',
     atmosphereDetails: {
       temperature: '-214°C',
       pressure: 'High pressure deep inside',
       wind: 'Up to 2,100 km/h (Supersonic!)',
-      features: 'Great Dark Spot, supersonic winds, cirrus-like clouds'
+      features: 'Dark storm spots and bright icy cirrus clouds',
     },
-    data: { diameter: '49,244 km', mass: '17 Earths', moons: '16', orbit: '165 yrs', day: '16.1 hrs', distance: '4.5 billion km', lightTime: '250 minutes', gravity: '11.15 m/s²' },
+    data: {
+      diameter: '49,244 km',
+      mass: '17 Earths',
+      moons: '16',
+      orbit: '165 yrs',
+      day: '16.1 hrs',
+      distance: '4.5B km',
+      lightTime: '250 min',
+      gravity: '11.15 m/s²',
+    },
     moonsList: ['Triton', 'Proteus', 'Nereid', '...and 13 more!'],
     history: [
-      { year: '1846', name: 'Urbain Le Verrier', desc: 'Discovered Neptune via mathematics before it was seen.' },
-      { year: '1989', name: 'Voyager 2', desc: 'First and only spacecraft to visit Neptune.' }
+      { year: '1846', name: 'Urbain Le Verrier', desc: 'Predicted Neptune with mathematics before anyone saw it.', highlight: 'Telescopes pointed at his coordinates found Neptune on the first night!' },
+      { year: '1989', name: 'Voyager 2', desc: 'Only spacecraft to fly past Neptune.', highlight: 'Spotted nitrogen ice geysers erupting on its backwards-orbiting moon Triton.' },
     ],
     gallery: [
-      { url: 'https://images-assets.nasa.gov/image/PIA02220/PIA02220~small.jpg', desc: 'Neptune Shadows and Cloud tops' },
-      { url: 'https://images-assets.nasa.gov/image/PIA17304/PIA17304~medium.jpg', desc: 'Neptune captured by Voyager' }
-    ]
+      { url: 'https://images-assets.nasa.gov/image/PIA02220/PIA02220~small.jpg', desc: 'Neptune Shadows and Cloud Tops' },
+      { url: 'https://images-assets.nasa.gov/image/PIA17304/PIA17304~medium.jpg', desc: 'Neptune captured by Voyager 2' },
+    ],
   },
   pluto: {
+    nickname: 'The Dwarf World • Kuiper Belt',
+    kidAnalogy: 'Pluto is smaller than the United States, and it has a giant heart-shaped plain made of frozen nitrogen!',
     comp: [
-      { val: 90, label: 'Nitrogen', color: '#64B5F6' }, 
+      { val: 90, label: 'Nitrogen', color: '#64B5F6' },
       { val: 9, label: 'Methane', color: '#4FC3F7' },
-      { val: 1, label: 'Carbon Monoxide', color: '#FFB74D' }
+      { val: 1, label: 'CO', color: '#FFB74D' },
     ],
-    trace: 'None',
+    trace: 'Thin seasonal icy haze',
     atmosphereDetails: {
       temperature: '-225°C',
       pressure: '0.00001 atm',
-      wind: 'Unknown',
-      features: 'Blue haze visible when backlit by the Sun'
+      wind: 'Very light',
+      features: 'Blue layered haze visible when backlit by the Sun',
     },
-    data: { diameter: '2,376 km', mass: '0.002 Earths', moons: '5', orbit: '248 yrs', day: '153.3 hrs', distance: '5.9 billion km', lightTime: '330 minutes', gravity: '0.62 m/s²' },
+    data: {
+      diameter: '2,376 km',
+      mass: '0.002 Earths',
+      moons: '5',
+      orbit: '248 yrs',
+      day: '153.3 hrs',
+      distance: '5.9B km',
+      lightTime: '330 min',
+      gravity: '0.62 m/s²',
+    },
     moonsList: ['Charon', 'Nix', 'Hydra', 'Kerberos', 'Styx'],
     history: [
-      { year: '1930', name: 'Clyde Tombaugh', desc: 'Discovered Pluto.' },
-      { year: '2006', name: 'IAU', desc: 'Pluto reclassified as a dwarf planet.' },
-      { year: '2015', name: 'New Horizons', desc: 'First spacecraft to visit Pluto, revealing a complex world.' }
+      { year: '1930', name: 'Clyde Tombaugh', desc: 'Discovered Pluto at Lowell Observatory.', highlight: '11-year-old Venetia Burney suggested the name "Pluto"!' },
+      { year: '2006', name: 'IAU', desc: 'Reclassified Pluto as a Dwarf Planet.', highlight: 'Pluto is the king of the icy Kuiper Belt.' },
+      { year: '2015', name: 'New Horizons', desc: 'First spacecraft to fly past Pluto after a 9-year journey.', highlight: 'Revealed mountains of water ice and the famous heart-shaped glacier.' },
     ],
     gallery: [
       { url: 'https://images-assets.nasa.gov/image/PIA21944/PIA21944~medium.jpg', desc: 'First Official Pluto Feature Names' },
-      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e000683/GSFC_20171208_Archive_e000683~small.jpg', desc: 'Pluto and its moon Charon Shine in False Color' },
-      { url: 'https://images-assets.nasa.gov/image/PIA08003/PIA08003~medium.jpg', desc: 'Newest Member of Our Solar System Artist Concept' }
-    ]
+      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e000683/GSFC_20171208_Archive_e000683~small.jpg', desc: 'Pluto and Charon in False Color' },
+      { url: 'https://images-assets.nasa.gov/image/PIA08003/PIA08003~medium.jpg', desc: 'Kuiper Belt Explorer Artist Concept' },
+    ],
   },
   sun: {
+    nickname: 'Our Living Star • Yellow Dwarf',
+    kidAnalogy: 'Sunlight takes 8 minutes to reach Earth, and about 1 million Earths could fit inside the Sun!',
     comp: [
-      { val: 73, label: 'Hydrogen', color: '#E57373' }, 
-      { val: 25, label: 'Helium', color: '#FFF176' },
-      { val: 2, label: 'Other', color: '#ccc' }
+      { val: 73, label: 'Hydrogen', color: '#F87171' },
+      { val: 25, label: 'Helium', color: '#FBBF24' },
+      { val: 2, label: 'Other', color: '#94A3B8' },
     ],
     trace: 'Oxygen, Carbon, Neon, Iron',
     atmosphereDetails: {
       temperature: '5,500°C (Surface), 15M°C (Core)',
-      pressure: 'Over 265 billion atm (Core)',
-      wind: 'N/A (Solar Wind streams out)',
-      features: 'Sunspots, solar flares, coronal mass ejections'
+      pressure: '265B atm (Core)',
+      wind: 'Solar Wind streams outward',
+      features: 'Sunspots, glowing solar flares, coronal loops',
     },
-    data: { diameter: '1.39 million km', mass: '333,000 Earths', moons: '0', orbit: '230M yrs (Milky Way)', day: '25 Earth days', distance: '0 km', lightTime: '0 minutes', gravity: '274 m/s²' },
-    moonsList: ['The Sun does not have moons, but it holds all the planets in orbit!'],
+    data: {
+      diameter: '1.39M km',
+      mass: '333,000 Earths',
+      moons: '0 (8 Planets)',
+      orbit: '230M yrs',
+      day: '25 Earth days',
+      distance: '0 km (Center)',
+      lightTime: '0 min',
+      gravity: '274 m/s²',
+    },
+    moonsList: ['The Sun has no moons, but its gravity holds every planet, asteroid, and comet in orbit!'],
     history: [
-      { year: '1995', name: 'SOHO', desc: 'Solar observatory launched.' },
-      { year: '2010', name: 'SDO', desc: 'Solar Dynamics Observatory launched.' },
-      { year: '2018', name: 'Parker Solar Probe', desc: 'Launched to become the closest spacecraft to the Sun.' }
+      { year: '1995', name: 'SOHO', desc: 'Solar observatory watching the Sun nonstop.', highlight: 'Has also discovered over 5,000 sungrazing comets!' },
+      { year: '2010', name: 'SDO', desc: 'Solar Dynamics Observatory.', highlight: 'Captures ultra-HD ultraviolet images of solar flares every few seconds.' },
+      { year: '2018', name: 'Parker Solar Probe', desc: 'First spacecraft to "touch" the Sun\'s corona.', highlight: 'Protected by a carbon-composite heat shield withstanding 1,400°C!' },
     ],
     gallery: [
       { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001434/GSFC_20171208_Archive_e001434~small.jpg', desc: 'A stunning solar flare erupting from the Sun' },
-      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001435/GSFC_20171208_Archive_e001435~small.jpg', desc: 'Active regions on the sun' }
-    ]
-  },
-  // Default fallback for others
-  default: {
-    comp: [
-      { val: 50, label: 'Unknown', color: '#aaa' }, 
-      { val: 50, label: 'Unknown', color: '#666' }
+      { url: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001435/GSFC_20171208_Archive_e001435~small.jpg', desc: 'Active regions on the Sun' },
     ],
-    trace: 'Unknown',
-    atmosphereDetails: {
-      temperature: 'Unknown',
-      pressure: 'Unknown',
-      wind: 'Unknown',
-      features: 'Unknown'
-    },
-    data: { diameter: 'Unknown', mass: 'Unknown', moons: 'Unknown', orbit: 'Unknown', day: 'Unknown', distance: 'Unknown', lightTime: 'Unknown', gravity: 'Unknown' },
-    moonsList: ['Data coming soon!'],
-    history: [],
-    gallery: []
-  }
+  },
 };
 
-const RadialProgress = ({ percentage, color, label }: { percentage: number, color: string, label: string }) => {
-  if (Platform.OS === 'web') {
-    return (
-      <View style={{ alignItems: 'center', marginHorizontal: 15 }}>
-        {/* @ts-ignore */}
-        <div style={{
-          width: 90,
-          height: 90,
-          borderRadius: '50%',
-          background: `conic-gradient(${color} ${percentage}%, rgba(255,255,255,0.1) 0)`,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center'
-        }}>
-          {/* @ts-ignore */}
-          <div style={{
-            width: 76,
-            height: 76,
-            borderRadius: '50%',
-            backgroundColor: 'rgba(20,20,30,1)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#fff',
-            fontWeight: 'bold',
-            fontSize: '18px'
-          }}>
-            {percentage}%
-          </div>
-        </div>
-        <Text style={[styles.statLabel, { marginTop: 15, color: '#fff', fontWeight: 'bold' }]}>{label.toUpperCase()}</Text>
-      </View>
-    );
-  }
-  return (
-    <View style={styles.statGroup}>
-      <Text style={[styles.statValue, { color }]}>{percentage}%</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
-};
+export default function PlanetDetailScreen({ navigation, routeParams }: any) {
+  const { width } = useWindowDimensions();
+  const isWide = width >= 820;
 
-export default function PlanetDetailScreen({ routeParams }: any) {
-  const planetId = routeParams?.planetId || 'jupiter';
-  const planetBase = planets.find(p => p.id === planetId);
-  const details = PLANET_DETAILS[planetId] || PLANET_DETAILS['default'];
+  const planetId: string = routeParams?.planetId || 'mars';
+  const currentIndex = Math.max(0, planets.findIndex((p) => p.id === planetId));
+  const planetBase = planets[currentIndex] || planets[0];
+  const prevPlanet = planets[(currentIndex - 1 + planets.length) % planets.length];
+  const nextPlanet = planets[(currentIndex + 1) % planets.length];
+  const details = PLANET_DETAILS[planetBase.id] || PLANET_DETAILS.mars;
+  const accent = planetBase.color || COLORS.astronomy;
 
-  const [activeTab, setActiveTab] = useState('Details');
-  const tabs = ['Details', 'Atmosphere', 'History', 'Images'];
+  const markPlanetExplored = useProgressStore((s) => s.markPlanetExplored);
 
+  const [activeTab, setActiveTab] = useState<'Overview' | 'Atmosphere' | 'Missions' | 'NASA Photos'>('Overview');
+  const [expandedMission, setExpandedMission] = useState<number | null>(0);
   const [lightboxVisible, setLightboxVisible] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
+
+  useEffect(() => {
+    markPlanetExplored(planetBase.id, 1);
+    setActiveTab('Overview');
+    setExpandedMission(0);
+  }, [planetBase.id]);
+
+  const switchToPlanet = (targetId: string) => {
+    navigation.replace('PlanetDetail', { planetId: targetId });
+  };
 
   const openLightbox = (idx: number) => {
     setLightboxIndex(idx);
     setLightboxVisible(true);
   };
 
-  const closeLightbox = () => {
-    setLightboxVisible(false);
-  };
+  const statTiles = [
+    { icon: '📏', label: 'Distance', value: details.data.distance },
+    { icon: '🔄', label: 'Day Length', value: details.data.day },
+    { icon: '📅', label: 'Year', value: details.data.orbit },
+    { icon: '⬇️', label: 'Gravity', value: details.data.gravity },
+    { icon: '🌙', label: 'Moons', value: details.data.moons },
+    { icon: '🌡️', label: 'Temp', value: details.atmosphereDetails.temperature },
+  ];
 
-  const nextImage = () => {
-    if (lightboxIndex < details.gallery.length - 1) {
-      setLightboxIndex(lightboxIndex + 1);
-    }
-  };
-
-  const prevImage = () => {
-    if (lightboxIndex > 0) {
-      setLightboxIndex(lightboxIndex - 1);
-    }
-  };
+  const tabs: Array<'Overview' | 'Atmosphere' | 'Missions' | 'NASA Photos'> = [
+    'Overview',
+    'Atmosphere',
+    'Missions',
+    'NASA Photos',
+  ];
 
   return (
-    <ImageBackground source={{ uri: SPACE_BG }} style={styles.container}>
-      <View style={styles.darkOverlay} />
-      
-      {/* Massive half-planet in the background top right */}
-      {planetBase?.imageSource && (
-        <Image 
-          source={planetBase.imageSource} 
-          style={styles.giantPlanetGraphic} 
-          resizeMode="cover"
-        />
-      )}
-
-      {/* Main Content Area */}
-      <View style={styles.contentContainer}>
-        <View style={styles.headerArea}>
-          <Text style={[styles.mainTitle, { color: planetBase?.color || '#fff' }]}>{planetBase?.name?.toUpperCase()}</Text>
-          <Text style={styles.mainSubtitle}>{planetBase?.info}</Text>
+    <View style={styles.container}>
+      {/* Top Planet Quick-Switcher */}
+      <View style={styles.switcherBar}>
+        <TouchableOpacity style={styles.switchBtn} onPress={() => switchToPlanet(prevPlanet.id)}>
+          <Text style={styles.switchBtnText}>‹ {prevPlanet.name}</Text>
+        </TouchableOpacity>
+        <View style={[styles.switchActivePill, { backgroundColor: accent }]}>
+          <Text style={styles.switchActiveText}>{planetBase.name.toUpperCase()}</Text>
         </View>
+        <TouchableOpacity style={styles.switchBtn} onPress={() => switchToPlanet(nextPlanet.id)}>
+          <Text style={styles.switchBtnText}>{nextPlanet.name} ›</Text>
+        </TouchableOpacity>
+      </View>
 
-        <View style={styles.tabContentArea}>
-          {activeTab === 'Details' && (
-            <ScrollView>
-              <Text style={styles.sectionHeading}>PLANETARY DATA</Text>
-              <View style={styles.dataRow}><Text style={styles.dataLabel}>Distance from Sun:</Text><Text style={styles.dataValue}>{details.data.distance}</Text></View>
-              <View style={styles.dataRow}><Text style={styles.dataLabel}>Light Travel Time:</Text><Text style={styles.dataValue}>{details.data.lightTime}</Text></View>
-              <View style={styles.dataRow}><Text style={styles.dataLabel}>Gravity:</Text><Text style={styles.dataValue}>{details.data.gravity}</Text></View>
-              <View style={styles.dataRow}><Text style={styles.dataLabel}>Diameter:</Text><Text style={styles.dataValue}>{details.data.diameter}</Text></View>
-              <View style={styles.dataRow}><Text style={styles.dataLabel}>Mass:</Text><Text style={styles.dataValue}>{details.data.mass}</Text></View>
-              <View style={styles.dataRow}><Text style={styles.dataLabel}>Orbital Period:</Text><Text style={styles.dataValue}>{details.data.orbit}</Text></View>
-              <View style={styles.dataRow}><Text style={styles.dataLabel}>Day Length:</Text><Text style={styles.dataValue}>{details.data.day}</Text></View>
-              
-              <Text style={[styles.sectionHeading, { marginTop: 30 }]}>MOONS ({details.data.moons})</Text>
-              {details.moonsList.map((moon: string, i: number) => (
-                <Text key={i} style={styles.moonText}>• {moon}</Text>
-              ))}
-            </ScrollView>
-          )}
+      <ScrollView contentContainerStyle={styles.scrollOuter} showsVerticalScrollIndicator={false}>
+        <View style={[styles.splitLayout, isWide && styles.splitLayoutWide]}>
+          {/* Left Column: Unobstructed Planet Visual + Sol Kid Fact */}
+          <View style={[styles.leftPane, isWide && styles.leftPaneWide]}>
+            <View style={styles.planetStage}>
+              <Image
+                source={planetBase.imageSource}
+                style={planetBase.id === 'saturn' ? styles.saturnHero : styles.planetHero}
+                resizeMode="contain"
+              />
+            </View>
 
-          {activeTab === 'Atmosphere' && (
-            <ScrollView>
-              <Text style={styles.sectionHeading}>ATMOSPHERIC COMPOSITION</Text>
-              <View style={[styles.row, { flexWrap: 'wrap', justifyContent: 'flex-start' }]}>
-                {details.comp.map((c: any, i: number) => (
-                  <RadialProgress key={i} percentage={c.val} color={c.color} label={c.label} />
-                ))}
+            <Text style={[styles.planetTitle, { color: accent }]}>{planetBase.name.toUpperCase()}</Text>
+            <Text style={styles.planetSubtitle}>{details.nickname}</Text>
+            <Text style={styles.planetSummary}>{planetBase.info}</Text>
+
+            <View style={styles.kidFactCard}>
+              <SolMascot size="sm" variant="space" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.kidFactLabel}>KID FACT</Text>
+                <Text style={styles.kidFactText}>{details.kidAnalogy}</Text>
               </View>
-              <Text style={[styles.traceText, { marginBottom: 25 }]}>Other Gases (Traces): {details.trace}</Text>
+            </View>
+          </View>
 
-              <Text style={styles.sectionHeading}>ATMOSPHERIC CONDITIONS</Text>
-              <View style={styles.dataRow}><Text style={styles.dataLabel}>Temperature:</Text><Text style={styles.dataValue}>{details.atmosphereDetails?.temperature}</Text></View>
-              <View style={styles.dataRow}><Text style={styles.dataLabel}>Pressure:</Text><Text style={styles.dataValue}>{details.atmosphereDetails?.pressure}</Text></View>
-              <View style={styles.dataRow}><Text style={styles.dataLabel}>Wind Speeds:</Text><Text style={styles.dataValue}>{details.atmosphereDetails?.wind}</Text></View>
-              
-              <Text style={[styles.sectionHeading, { marginTop: 20 }]}>VISIBLE FEATURES</Text>
-              <Text style={styles.moonText}>{details.atmosphereDetails?.features}</Text>
-            </ScrollView>
-          )}
-
-          {activeTab === 'History' && (
-            <ScrollView>
-              <Text style={styles.sectionHeading}>DISCOVERY & MISSIONS</Text>
-              {details.history.map((m: any, i: number) => (
-                <View key={i} style={[styles.timelineItem, { borderColor: planetBase?.color || '#4FC3F7' }]}>
-                  <Text style={styles.timelineYear}>{m.year}</Text>
-                  <Text style={styles.timelineName}>{m.name}</Text>
-                  <Text style={styles.timelineDesc}>{m.desc}</Text>
-                </View>
-              ))}
-            </ScrollView>
-          )}
-
-          {activeTab === 'Images' && (
-            <ScrollView>
-              <Text style={styles.sectionHeading}>NASA IMAGE GALLERY</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                {details.gallery.length > 0 ? details.gallery.map((img: any, idx: number) => (
-                  <TouchableOpacity key={idx} onPress={() => openLightbox(idx)} style={styles.galleryItem}>
-                    <Image source={{ uri: img.url }} style={styles.galleryImage} />
-                    <Text style={styles.galleryCaption} numberOfLines={2}>{img.desc}</Text>
+          {/* Right Column: High-Contrast Slate Card with Top Segmented Tabs */}
+          <View style={[styles.rightPane, isWide && styles.rightPaneWide]}>
+            <View style={styles.segmentedBar}>
+              {tabs.map((tab) => {
+                const isActive = activeTab === tab;
+                return (
+                  <TouchableOpacity
+                    key={tab}
+                    style={[styles.segmentBtn, isActive && { backgroundColor: accent }]}
+                    onPress={() => setActiveTab(tab)}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[styles.segmentText, isActive && styles.segmentTextActive]}>{tab}</Text>
                   </TouchableOpacity>
-                )) : <Text style={{ color: '#aaa' }}>No images available.</Text>}
-              </View>
-            </ScrollView>
-          )}
-        </View>
-      </View>
+                );
+              })}
+            </View>
 
-      {/* Tab Navigation at Bottom */}
-      <View style={styles.tabBarContainer}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabBar}>
-          {tabs.map(tab => {
-            const isActive = activeTab === tab;
-            return (
-              <TouchableOpacity 
-                key={tab} 
-                style={[styles.tabButton, isActive && { backgroundColor: planetBase?.color || '#4FC3F7' }]}
-                onPress={() => setActiveTab(tab)}
-              >
-                <Text style={[styles.tabText, isActive && styles.tabTextActive]}>{tab}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
+            {activeTab === 'Overview' && (
+              <View style={styles.tabBody}>
+                <View style={styles.statGrid}>
+                  {statTiles.map((tile) => (
+                    <View key={tile.label} style={styles.statTile}>
+                      <Text style={styles.statIcon}>{tile.icon}</Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.statTileLabel}>{tile.label}</Text>
+                        <Text style={styles.statTileValue} numberOfLines={2}>
+                          {tile.value}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+
+                {/* Cross-platform Atmosphere Mix Stacked Bar */}
+                <View style={styles.blockSection}>
+                  <Text style={styles.blockHeading}>Atmosphere Mix</Text>
+                  <View style={styles.stackedBar}>
+                    {details.comp.map((c) => (
+                      <View
+                        key={c.label}
+                        style={{
+                          flex: Math.max(c.val, 3),
+                          backgroundColor: c.color,
+                          height: '100%',
+                        }}
+                      />
+                    ))}
+                  </View>
+                  <View style={styles.legendRow}>
+                    {details.comp.map((c) => (
+                      <View key={c.label} style={styles.legendItem}>
+                        <View style={[styles.legendDot, { backgroundColor: c.color }]} />
+                        <Text style={styles.legendText}>
+                          {c.val}% {c.label}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+
+                {/* Inline NASA Gallery Preview */}
+                {details.gallery.length > 0 && (
+                  <View style={styles.blockSection}>
+                    <View style={styles.blockHeaderRow}>
+                      <Text style={styles.blockHeading}>NASA Gallery</Text>
+                      <TouchableOpacity onPress={() => setActiveTab('NASA Photos')}>
+                        <Text style={[styles.viewAllLink, { color: accent }]}>View All →</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.previewStrip}>
+                      {details.gallery.slice(0, 3).map((img, idx) => (
+                        <TouchableOpacity
+                          key={img.url}
+                          style={styles.previewThumb}
+                          onPress={() => openLightbox(idx)}
+                          activeOpacity={0.85}
+                        >
+                          <Image source={{ uri: img.url }} style={styles.previewImage} resizeMode="cover" />
+                          <Text style={styles.previewCaption} numberOfLines={1}>
+                            {img.desc}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                <TouchableOpacity
+                  style={[styles.quizCta, { backgroundColor: accent }]}
+                  onPress={() => navigation.navigate('Quiz', { planetId: planetBase.id })}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.quizCtaText}>★ Quiz Me on {planetBase.name}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {activeTab === 'Atmosphere' && (
+              <View style={styles.tabBody}>
+                <Text style={styles.blockHeading}>Atmospheric Composition</Text>
+                <View style={styles.gasList}>
+                  {details.comp.map((c) => (
+                    <View key={c.label} style={styles.gasRow}>
+                      <View style={styles.gasLabelRow}>
+                        <Text style={styles.gasName}>{c.label}</Text>
+                        <Text style={[styles.gasPct, { color: c.color }]}>{c.val}%</Text>
+                      </View>
+                      <View style={styles.gasBarTrack}>
+                        <View
+                          style={[
+                            styles.gasBarFill,
+                            { width: `${Math.min(100, Math.max(4, c.val))}%`, backgroundColor: c.color },
+                          ]}
+                        />
+                      </View>
+                    </View>
+                  ))}
+                </View>
+                <Text style={styles.traceNote}>Trace gases: {details.trace}</Text>
+
+                <Text style={[styles.blockHeading, { marginTop: SPACING.lg }]}>Conditions</Text>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailKey}>Temperature</Text>
+                  <Text style={styles.detailVal}>{details.atmosphereDetails.temperature}</Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailKey}>Pressure</Text>
+                  <Text style={styles.detailVal}>{details.atmosphereDetails.pressure}</Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailKey}>Wind Speeds</Text>
+                  <Text style={styles.detailVal}>{details.atmosphereDetails.wind}</Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailKey}>Visible Features</Text>
+                  <Text style={styles.detailVal}>{details.atmosphereDetails.features}</Text>
+                </View>
+              </View>
+            )}
+
+            {activeTab === 'Missions' && (
+              <View style={styles.tabBody}>
+                <Text style={styles.blockHeading}>Discovery & Space Missions (Tap to expand)</Text>
+                {details.history.map((m, i) => {
+                  const isOpen = expandedMission === i;
+                  return (
+                    <TouchableOpacity
+                      key={`${m.year}-${m.name}`}
+                      style={[styles.missionCard, { borderLeftColor: accent }]}
+                      onPress={() => setExpandedMission(isOpen ? null : i)}
+                      activeOpacity={0.85}
+                    >
+                      <View style={styles.missionHeaderRow}>
+                        <Text style={[styles.missionYear, { color: accent }]}>{m.year}</Text>
+                        <Text style={styles.missionChevron}>{isOpen ? '▼' : '▶'}</Text>
+                      </View>
+                      <Text style={styles.missionName}>{m.name}</Text>
+                      <Text style={styles.missionDesc}>{m.desc}</Text>
+                      {isOpen && m.highlight ? (
+                        <View style={styles.missionHighlightBox}>
+                          <Text style={styles.missionHighlightText}>✨ {m.highlight}</Text>
+                        </View>
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+
+            {activeTab === 'NASA Photos' && (
+              <View style={styles.tabBody}>
+                <Text style={styles.blockHeading}>NASA Image Gallery</Text>
+                <View style={styles.galleryGrid}>
+                  {details.gallery.map((img, idx) => (
+                    <TouchableOpacity
+                      key={img.url}
+                      onPress={() => openLightbox(idx)}
+                      style={styles.galleryCard}
+                      activeOpacity={0.85}
+                    >
+                      <Image source={{ uri: img.url }} style={styles.galleryImage} resizeMode="cover" />
+                      <Text style={styles.galleryCaption} numberOfLines={2}>
+                        {img.desc}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
+          </View>
+        </View>
+      </ScrollView>
 
       {/* Lightbox Modal */}
       <Modal visible={lightboxVisible} transparent={true} animationType="fade">
         <View style={styles.lightboxContainer}>
-          <TouchableOpacity style={styles.lightboxClose} onPress={closeLightbox}>
+          <TouchableOpacity style={styles.lightboxClose} onPress={() => setLightboxVisible(false)}>
             <Text style={styles.lightboxCloseText}>✕</Text>
           </TouchableOpacity>
-          
+
           <View style={styles.lightboxContent}>
-            {lightboxIndex > 0 ? (
-              <TouchableOpacity style={styles.lightboxNav} onPress={prevImage}>
-                <Text style={styles.lightboxNavText}>‹</Text>
-              </TouchableOpacity>
-            ) : <View style={styles.lightboxNav} />}
-            
+            <TouchableOpacity
+              style={styles.lightboxNav}
+              disabled={lightboxIndex === 0}
+              onPress={() => setLightboxIndex((i) => Math.max(0, i - 1))}
+            >
+              <Text style={[styles.lightboxNavText, lightboxIndex === 0 && { opacity: 0.2 }]}>‹</Text>
+            </TouchableOpacity>
+
             <View style={styles.lightboxImageWrapper}>
-              {details.gallery[lightboxIndex] && (
+              {details.gallery[lightboxIndex] ? (
                 <>
-                  <Image 
-                    source={{ uri: details.gallery[lightboxIndex].url }} 
-                    style={styles.lightboxImage} 
-                    resizeMode="contain" 
+                  <Image
+                    source={{ uri: details.gallery[lightboxIndex].url }}
+                    style={styles.lightboxImage}
+                    resizeMode="contain"
                   />
                   <Text style={styles.lightboxDesc}>{details.gallery[lightboxIndex].desc}</Text>
                   <Text style={styles.lightboxCredit}>Credit: NASA</Text>
                 </>
-              )}
+              ) : null}
             </View>
 
-            {lightboxIndex < details.gallery.length - 1 ? (
-              <TouchableOpacity style={styles.lightboxNav} onPress={nextImage}>
-                <Text style={styles.lightboxNavText}>›</Text>
-              </TouchableOpacity>
-            ) : <View style={styles.lightboxNav} />}
+            <TouchableOpacity
+              style={styles.lightboxNav}
+              disabled={lightboxIndex >= details.gallery.length - 1}
+              onPress={() => setLightboxIndex((i) => Math.min(details.gallery.length - 1, i + 1))}
+            >
+              <Text
+                style={[
+                  styles.lightboxNavText,
+                  lightboxIndex >= details.gallery.length - 1 && { opacity: 0.2 },
+                ]}
+              >
+                ›
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
-    </ImageBackground>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, overflow: 'hidden' },
-  darkOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5, 5, 10, 0.85)', zIndex: 1 },
-  giantPlanetGraphic: { position: 'absolute', top: '-10%', left: '-10%', width: '120%', height: '120%', opacity: 0.9, zIndex: 2 },
-  
-  contentContainer: { flex: 1, padding: 24, zIndex: 10, marginTop: 0 },
-  headerArea: { marginBottom: 40 },
-  mainTitle: { fontSize: 48, fontWeight: '900', marginBottom: 10, letterSpacing: 4 },
-  mainSubtitle: { color: '#ddd', fontSize: 18, lineHeight: 26 },
-
-  tabContentArea: { flex: 1, backgroundColor: 'rgba(20,20,30,0.6)', borderRadius: 20, padding: 30, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  sectionHeading: { color: '#fff', fontSize: 16, fontWeight: 'bold', marginBottom: 20, letterSpacing: 2 },
-  
-  row: { flexDirection: 'row', justifyContent: 'flex-start', marginBottom: 20, gap: 50 },
-  statGroup: { },
-  statValue: { fontSize: 36, fontWeight: 'bold' },
-  statLabel: { color: '#A0A0B0', fontSize: 16 },
-  traceText: { color: '#bbb', fontSize: 14, fontStyle: 'italic', marginTop: 10 },
-  
-  dataRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.1)', paddingBottom: 10 },
-  dataLabel: { color: '#A0A0B0', fontSize: 16 },
-  dataValue: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  moonText: { color: '#ddd', fontSize: 16, marginBottom: 10, lineHeight: 24 },
-  
-  timelineItem: { borderLeftWidth: 3, paddingLeft: 20, paddingBottom: 25, marginLeft: 10 },
-  timelineYear: { color: '#A0A0B0', fontSize: 14, fontWeight: 'bold' },
-  timelineName: { color: '#fff', fontSize: 20, fontWeight: 'bold', marginVertical: 4 },
-  timelineDesc: { color: '#bbb', fontSize: 16, lineHeight: 24 },
-  
-  galleryItem: { width: '48%', marginBottom: 20 },
-  galleryImage: { width: '100%', height: 200, borderRadius: 15, backgroundColor: '#000' },
-  galleryCaption: { color: '#fff', fontSize: 12, marginTop: 8, paddingHorizontal: 5 },
-
-  tabBarContainer: { zIndex: 10, backgroundColor: 'rgba(10,10,20,0.9)', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' },
-  tabBar: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', padding: 20, gap: 10, minWidth: '100%' },
-  tabButton: { paddingVertical: 12, paddingHorizontal: 20, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
-  tabText: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
-  tabTextActive: { color: '#000' },
-
-  lightboxContainer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.95)', justifyContent: 'center', alignItems: 'center' },
-  lightboxClose: { position: 'absolute', top: 40, right: 30, zIndex: 100, padding: 10 },
-  lightboxCloseText: { color: '#fff', fontSize: 30, fontWeight: 'bold' },
-  lightboxContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', paddingHorizontal: 20 },
-  lightboxNav: { padding: 20, width: 80, alignItems: 'center' },
-  lightboxNavText: { color: '#fff', fontSize: 60, fontWeight: '200' },
-  lightboxImageWrapper: { flex: 1, alignItems: 'center', justifyContent: 'center', width: '100%', padding: 20 },
-  lightboxImage: { flex: 1, width: '100%', minHeight: 300, maxHeight: 600 },
-  lightboxDesc: { color: '#fff', fontSize: 18, marginTop: 20, textAlign: 'center', maxWidth: '80%' },
-  lightboxCredit: { color: '#A0A0B0', fontSize: 12, marginTop: 10, textAlign: 'center' }
+  container: { flex: 1, backgroundColor: COLORS.bgPrimary },
+  switcherBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.md,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
+    backgroundColor: 'rgba(19, 27, 54, 0.65)',
+  },
+  switchBtn: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  switchBtnText: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  switchActivePill: {
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+  },
+  switchActiveText: {
+    color: COLORS.textInverse,
+    fontSize: 13,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  scrollOuter: {
+    padding: SPACING.xl,
+    paddingBottom: SPACING.xxl * 2,
+    maxWidth: 1200,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  splitLayout: {
+    flexDirection: 'column',
+    gap: SPACING.xl,
+  },
+  splitLayoutWide: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  leftPane: {
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  leftPaneWide: {
+    flex: 4,
+    paddingRight: SPACING.md,
+  },
+  rightPane: {
+    backgroundColor: COLORS.bgSurface,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    padding: SPACING.xl,
+  },
+  rightPaneWide: {
+    flex: 6,
+  },
+  planetStage: {
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
+  },
+  planetHero: {
+    width: 196,
+    height: 196,
+    borderRadius: 98,
+  },
+  saturnHero: {
+    width: 220,
+    height: 180,
+  },
+  planetTitle: {
+    fontSize: 34,
+    fontWeight: '900',
+    letterSpacing: 2,
+    textAlign: 'center',
+  },
+  planetSubtitle: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  planetSummary: {
+    color: COLORS.textMuted,
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginVertical: SPACING.sm,
+  },
+  kidFactCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    backgroundColor: 'rgba(251, 191, 36, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.45)',
+    borderRadius: RADII.md,
+    padding: SPACING.md,
+    width: '100%',
+    marginTop: SPACING.sm,
+  },
+  kidFactLabel: {
+    color: COLORS.gold,
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+    marginBottom: 2,
+  },
+  kidFactText: {
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  segmentedBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    backgroundColor: COLORS.bgPrimary,
+    borderRadius: RADII.md,
+    padding: 4,
+    gap: 4,
+    marginBottom: SPACING.xl,
+  },
+  segmentBtn: {
+    flexGrow: 1,
+    paddingVertical: 10,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADII.sm,
+    alignItems: 'center',
+  },
+  segmentText: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  segmentTextActive: {
+    color: COLORS.textInverse,
+    fontWeight: '900',
+  },
+  tabBody: {
+    gap: SPACING.lg,
+  },
+  statGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+  },
+  statTile: {
+    flexGrow: 1,
+    flexBasis: 160,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    backgroundColor: COLORS.bgSurfaceElevated,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    padding: SPACING.md,
+  },
+  statIcon: { fontSize: 22 },
+  statTileLabel: { color: COLORS.textMuted, fontSize: 11, fontWeight: '700' },
+  statTileValue: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '800', marginTop: 2 },
+  blockSection: { gap: SPACING.sm },
+  blockHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  blockHeading: { color: COLORS.textPrimary, fontSize: 15, fontWeight: '800' },
+  viewAllLink: { fontSize: 13, fontWeight: '800' },
+  stackedBar: {
+    flexDirection: 'row',
+    height: 12,
+    borderRadius: RADII.pill,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  legendRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+  },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '600' },
+  previewStrip: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  previewThumb: {
+    flex: 1,
+    borderRadius: RADII.md,
+    overflow: 'hidden',
+    backgroundColor: COLORS.bgPrimary,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  previewImage: {
+    width: '100%',
+    height: 82,
+  },
+  previewCaption: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    padding: 6,
+  },
+  quizCta: {
+    paddingVertical: 14,
+    borderRadius: RADII.md,
+    alignItems: 'center',
+    marginTop: SPACING.sm,
+  },
+  quizCtaText: {
+    color: COLORS.textInverse,
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  gasList: { gap: SPACING.md },
+  gasRow: { gap: 6 },
+  gasLabelRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  gasName: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '700' },
+  gasPct: { fontSize: 14, fontWeight: '800' },
+  gasBarTrack: {
+    height: 10,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: RADII.pill,
+    overflow: 'hidden',
+  },
+  gasBarFill: { height: '100%', borderRadius: RADII.pill },
+  traceNote: { color: COLORS.textMuted, fontSize: 13, fontStyle: 'italic' },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
+  },
+  detailKey: { color: COLORS.textMuted, fontSize: 14, fontWeight: '600' },
+  detailVal: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+  missionCard: {
+    backgroundColor: COLORS.bgSurfaceElevated,
+    borderRadius: RADII.md,
+    borderLeftWidth: 4,
+    padding: SPACING.md,
+    gap: 4,
+  },
+  missionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  missionYear: { fontSize: 12, fontWeight: '800' },
+  missionChevron: { color: COLORS.textMuted, fontSize: 12 },
+  missionName: { color: COLORS.textPrimary, fontSize: 17, fontWeight: '800' },
+  missionDesc: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20 },
+  missionHighlightBox: {
+    marginTop: SPACING.sm,
+    backgroundColor: 'rgba(11, 16, 38, 0.7)',
+    padding: SPACING.sm,
+    borderRadius: RADII.sm,
+  },
+  missionHighlightText: { color: COLORS.goldLight, fontSize: 13, lineHeight: 19 },
+  galleryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+  },
+  galleryCard: {
+    flexGrow: 1,
+    flexBasis: 200,
+    backgroundColor: COLORS.bgPrimary,
+    borderRadius: RADII.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  galleryImage: { width: '100%', height: 150 },
+  galleryCaption: { color: COLORS.textSecondary, fontSize: 12, padding: SPACING.sm },
+  lightboxContainer: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.95)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  lightboxClose: { position: 'absolute', top: 36, right: 24, zIndex: 100, padding: 10 },
+  lightboxCloseText: { color: '#fff', fontSize: 28, fontWeight: 'bold' },
+  lightboxContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    paddingHorizontal: 16,
+  },
+  lightboxNav: { padding: 16, width: 64, alignItems: 'center' },
+  lightboxNavText: { color: '#fff', fontSize: 52, fontWeight: '200' },
+  lightboxImageWrapper: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 12 },
+  lightboxImage: { width: '100%', height: 420 },
+  lightboxDesc: { color: '#fff', fontSize: 16, marginTop: 16, textAlign: 'center' },
+  lightboxCredit: { color: COLORS.textMuted, fontSize: 12, marginTop: 6 },
 });
