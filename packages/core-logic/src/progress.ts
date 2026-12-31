@@ -264,6 +264,144 @@ export interface StorageLike {
 
 export const PROGRESS_STORAGE_KEY = 'sols_science_hub_progress_v1';
 
+const VALID_QUIZ_SUBJECTS: ReadonlySet<QuizRecord['subject']> = new Set([
+  'astronomy',
+  'anatomy',
+  'chemistry',
+]);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function sanitizeProgressSnapshot(raw: unknown): ProgressSnapshot {
+  const fallback = createDefaultProgress();
+  if (!isPlainObject(raw)) return fallback;
+
+  const exploredPlanets: string[] = [];
+  if (Array.isArray(raw.exploredPlanets)) {
+    const seen = new Set<string>();
+    for (const item of raw.exploredPlanets) {
+      if (typeof item === 'string' && item.trim().length > 0 && !seen.has(item)) {
+        seen.add(item);
+        exploredPlanets.push(item);
+      }
+    }
+  }
+
+  const planetStars: Record<string, number> = {};
+  if (isPlainObject(raw.planetStars)) {
+    for (const [key, value] of Object.entries(raw.planetStars)) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        planetStars[key] = clampStars(value);
+      }
+    }
+  }
+
+  const completedAnatomyWeeks: number[] = [];
+  if (Array.isArray(raw.completedAnatomyWeeks)) {
+    const seen = new Set<number>();
+    for (const item of raw.completedAnatomyWeeks) {
+      if (typeof item === 'number' && Number.isInteger(item) && item > 0 && !seen.has(item)) {
+        seen.add(item);
+        completedAnatomyWeeks.push(item);
+      }
+    }
+    completedAnatomyWeeks.sort((a, b) => a - b);
+  }
+
+  const anatomyStars: Record<number, number> = {};
+  if (isPlainObject(raw.anatomyStars)) {
+    for (const [key, value] of Object.entries(raw.anatomyStars)) {
+      const week = Number(key);
+      if (Number.isInteger(week) && week > 0 && typeof value === 'number' && Number.isFinite(value)) {
+        anatomyStars[week] = clampStars(value);
+      }
+    }
+  }
+
+  const levelStars: Record<string, number> = {};
+  if (isPlainObject(raw.levelStars)) {
+    for (const [key, value] of Object.entries(raw.levelStars)) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        levelStars[key] = clampStars(value);
+      }
+    }
+  }
+
+  const quizHistory: QuizRecord[] = [];
+  if (Array.isArray(raw.quizHistory)) {
+    for (const entry of raw.quizHistory) {
+      if (quizHistory.length >= 50) break;
+      if (!isPlainObject(entry)) continue;
+      const subject = entry.subject as QuizRecord['subject'];
+      if (!VALID_QUIZ_SUBJECTS.has(subject)) continue;
+      if (typeof entry.score !== 'number' || !Number.isFinite(entry.score)) continue;
+      if (typeof entry.total !== 'number' || !Number.isFinite(entry.total)) continue;
+      if (typeof entry.date !== 'string') continue;
+      const starsEarned =
+        typeof entry.starsEarned === 'number' && Number.isFinite(entry.starsEarned)
+          ? clampStars(entry.starsEarned)
+          : 0;
+      const record: QuizRecord = {
+        subject,
+        score: Math.max(0, Math.round(entry.score)),
+        total: Math.max(0, Math.round(entry.total)),
+        starsEarned,
+        date: entry.date,
+      };
+      if (typeof entry.topic === 'string') {
+        record.topic = entry.topic;
+      }
+      quizHistory.push(record);
+    }
+  }
+
+  const streakDays =
+    typeof raw.streakDays === 'number' && Number.isFinite(raw.streakDays)
+      ? Math.max(0, Math.floor(raw.streakDays))
+      : 0;
+
+  const lastActiveDate =
+    typeof raw.lastActiveDate === 'string' && raw.lastActiveDate.length > 0
+      ? raw.lastActiveDate
+      : null;
+
+  let lastActivity: LastActivity | null = null;
+  if (
+    isPlainObject(raw.lastActivity) &&
+    typeof raw.lastActivity.screen === 'string' &&
+    typeof raw.lastActivity.label === 'string'
+  ) {
+    lastActivity = {
+      screen: raw.lastActivity.screen,
+      label: raw.lastActivity.label,
+    };
+    if (isPlainObject(raw.lastActivity.params)) {
+      lastActivity.params = raw.lastActivity.params;
+    }
+  }
+
+  const planetViewMode: '2d' | '3d' = raw.planetViewMode === '3d' ? '3d' : '2d';
+
+  return {
+    exploredPlanets,
+    planetStars,
+    completedAnatomyWeeks,
+    anatomyStars,
+    levelStars,
+    quizHistory,
+    streakDays,
+    lastActiveDate,
+    lastActivity,
+    planetViewMode,
+  };
+}
+
+export function getProfileStorageKey(profileId: string): string {
+  return `sols_science_hub_profile_${profileId}_v2`;
+}
+
 export function getDefaultStorage(): StorageLike | null {
   try {
     const g = globalThis as unknown as { localStorage?: StorageLike };
@@ -306,6 +444,35 @@ export function saveProgressToStorage(
   if (!storage) return;
   try {
     storage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Ignore quota or private mode storage errors
+  }
+}
+
+export function loadProfileProgressFromStorage(
+  profileId: string,
+  storage: StorageLike | null = getDefaultStorage()
+): ProgressSnapshot {
+  const fallback = createDefaultProgress();
+  if (!storage || !profileId) return fallback;
+  try {
+    const raw = storage.getItem(getProfileStorageKey(profileId));
+    if (!raw) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    return sanitizeProgressSnapshot(parsed);
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveProfileProgressToStorage(
+  profileId: string,
+  snapshot: ProgressSnapshot,
+  storage: StorageLike | null = getDefaultStorage()
+): void {
+  if (!storage || !profileId) return;
+  try {
+    storage.setItem(getProfileStorageKey(profileId), JSON.stringify(snapshot));
   } catch {
     // Ignore quota or private mode storage errors
   }

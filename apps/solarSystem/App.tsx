@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Platform, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
   COLORS,
+  RADII,
   TopBar,
   StatBadge,
   ScreenName,
@@ -17,14 +18,31 @@ import {
 } from 'shared-ui';
 import {
   useProgressStore,
+  registerProgressSyncHandler,
+  getAvatarEmoji,
   getTotalStars,
   getAstronomyStars,
   getAnatomyStars,
   getChemistryStars,
+  createDefaultProgress,
+  type ProgressSnapshot,
+  type PublicProfile,
 } from 'core-logic';
 
 import { planets } from './data/planets';
+import {
+  clearPendingSync,
+  fetchProfileProgress,
+  fetchProfiles,
+  flushPendingSync,
+  loadSavedProfileSession,
+  queueProgressSync,
+  saveProfileSession,
+} from './data/profileApi';
 import HomeScreen from './screens/HomeScreen';
+import ProfilePickerScreen from './screens/ProfilePickerScreen';
+import LeaderboardScreen from './screens/LeaderboardScreen';
+import ProfileManagerScreen from './screens/ProfileManagerScreen';
 import PlanetDetailScreen from './screens/PlanetDetailScreen';
 import Level1Screen from './screens/Level1Screen';
 import Level2FunFactsScreen from './screens/Level2FunFactsScreen';
@@ -71,15 +89,156 @@ export interface AppNavigation {
   replace: (screenName: ScreenName, params?: RouteParams) => void;
 }
 
+const NON_ACTIVITY_SCREENS = new Set<ScreenName>([
+  'Home',
+  'SpaceHub',
+  'AnatomyHub',
+  'ChemistryHub',
+  'ProfilePicker',
+  'Leaderboard',
+  'ProfileManager',
+]);
+
 export default function App() {
   const { width } = useWindowDimensions();
   const isNarrow = width < 520;
-  const [navState, setNavState] = useState(() => createInitialNavState('Home'));
+  const [navState, setNavState] = useState(() => createInitialNavState('ProfilePicker'));
+  const [profiles, setProfiles] = useState<PublicProfile[]>([]);
+  const [adminPinConfigured, setAdminPinConfigured] = useState(false);
+  const [serverOnline, setServerOnline] = useState(true);
+  const [profilesLoading, setProfilesLoading] = useState(true);
+  const [activeProfile, setActiveProfile] = useState<PublicProfile | null>(null);
+  const [profileToken, setProfileToken] = useState<string | null>(null);
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+
+  const profileTokenRef = useRef<string | null>(null);
+  profileTokenRef.current = profileToken;
+
   const progress = useProgressStore();
   const totalStars = getTotalStars(progress);
   const astronomyStars = getAstronomyStars(progress);
   const anatomyStars = getAnatomyStars(progress);
   const chemistryStars = getChemistryStars(progress);
+
+  const refreshProfiles = useCallback(async () => {
+    setProfilesLoading(true);
+    try {
+      const res = await fetchProfiles();
+      setServerOnline(true);
+      setAdminPinConfigured(res.adminPinConfigured);
+      setProfiles(res.profiles);
+      setActiveProfile((prev) => {
+        if (!prev) return null;
+        return res.profiles.find((p) => p.id === prev.id) || null;
+      });
+    } catch {
+      setServerOnline(false);
+    } finally {
+      setProfilesLoading(false);
+    }
+  }, []);
+
+  // Register debounced cloud sync handler for the active profile
+  useEffect(() => {
+    registerProgressSyncHandler((profileId, snapshot) => {
+      const token = profileTokenRef.current;
+      if (!token) return;
+      queueProgressSync(
+        profileId,
+        token,
+        snapshot,
+        (res) => {
+          setActiveProfile(res.profile);
+          setProfiles((prev) =>
+            prev.map((p) => (p.id === res.profile.id ? res.profile : p))
+          );
+        }
+      );
+    });
+    return () => {
+      registerProgressSyncHandler(null);
+    };
+  }, []);
+
+  // Bootstrap profiles & restore saved profile session if valid
+  useEffect(() => {
+    let cancelled = false;
+    const bootstrap = async () => {
+      setProfilesLoading(true);
+      try {
+        const res = await fetchProfiles();
+        if (cancelled) return;
+        setServerOnline(true);
+        setAdminPinConfigured(res.adminPinConfigured);
+        setProfiles(res.profiles);
+
+        const saved = loadSavedProfileSession();
+        if (saved && res.profiles.some((p) => p.id === saved.profileId)) {
+          try {
+            const loaded = await fetchProfileProgress(saved.profileId, saved.profileToken);
+            if (cancelled) return;
+            setActiveProfile(loaded.profile);
+            setProfileToken(saved.profileToken);
+            useProgressStore.getState().setActiveProfile(loaded.profile.id, loaded.progress);
+            setNavState(createInitialNavState('Home'));
+          } catch {
+            saveProfileSession(null);
+            if (!cancelled) {
+              setNavState(createInitialNavState('ProfilePicker'));
+            }
+          }
+        } else {
+          if (saved) saveProfileSession(null);
+          setNavState(createInitialNavState('ProfilePicker'));
+        }
+      } catch {
+        if (cancelled) return;
+        setServerOnline(false);
+        setNavState(createInitialNavState('Home'));
+      } finally {
+        if (!cancelled) {
+          setProfilesLoading(false);
+        }
+      }
+    };
+    void bootstrap();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleProfileSelected = (
+    profile: PublicProfile,
+    snapshot: ProgressSnapshot,
+    token: string
+  ) => {
+    void flushPendingSync();
+    setActiveProfile(profile);
+    setProfileToken(token);
+    saveProfileSession({ profileId: profile.id, profileToken: token });
+    setProfiles((prev) => prev.map((p) => (p.id === profile.id ? profile : p)));
+    useProgressStore.getState().setActiveProfile(profile.id, snapshot);
+  };
+
+  const handleActiveProfileReset = (profile: PublicProfile, snapshot: ProgressSnapshot) => {
+    clearPendingSync();
+    setActiveProfile(profile);
+    setProfiles((prev) => prev.map((p) => (p.id === profile.id ? profile : p)));
+    useProgressStore.getState().hydrateProgress(snapshot);
+  };
+
+  const handleActiveProfileDeleted = () => {
+    clearPendingSync();
+    setActiveProfile(null);
+    setProfileToken(null);
+    saveProfileSession(null);
+    useProgressStore.getState().setActiveProfile(null, createDefaultProgress());
+  };
+
+  const handleActiveProfileUpdated = (profile: PublicProfile) => {
+    setActiveProfile(profile);
+    setProfiles((prev) => prev.map((p) => (p.id === profile.id ? profile : p)));
+  };
 
   const navigate = (screenName: ScreenName, params: RouteParams = {}) => {
     setNavState((prev) => pushRoute(prev, screenName, params));
@@ -119,12 +278,7 @@ export default function App() {
   }, [currentScreen, topBarTitle]);
 
   useEffect(() => {
-    if (
-      currentScreen !== 'Home' &&
-      currentScreen !== 'SpaceHub' &&
-      currentScreen !== 'AnatomyHub' &&
-      currentScreen !== 'ChemistryHub'
-    ) {
+    if (!NON_ACTIVITY_SCREENS.has(currentScreen)) {
       progress.setLastActivity({
         screen: currentScreen,
         params: routeParams,
@@ -132,6 +286,31 @@ export default function App() {
       });
     }
   }, [currentScreen, JSON.stringify(routeParams)]);
+
+  const renderProfileChip = () => {
+    const emoji = activeProfile ? getAvatarEmoji(activeProfile.avatar) : '👤';
+    const borderColor = activeProfile ? activeProfile.color : COLORS.borderStrong;
+    return (
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Switch or manage explorer profiles"
+        style={[
+          styles.profileChip,
+          isNarrow && styles.profileChipCompact,
+          { borderColor },
+        ]}
+        onPress={() => navigate('ProfilePicker')}
+        activeOpacity={0.82}
+      >
+        <Text style={styles.profileChipEmoji}>{emoji}</Text>
+        {!isNarrow ? (
+          <Text style={styles.profileChipName} numberOfLines={1}>
+            {activeProfile ? activeProfile.name : 'Profiles'}
+          </Text>
+        ) : null}
+      </TouchableOpacity>
+    );
+  };
 
   const renderTopBarRight = () => {
     const streak = Math.max(1, progress.streakDays);
@@ -144,12 +323,15 @@ export default function App() {
             tone="gold"
             compact={isNarrow}
           />
-          <StatBadge
-            icon="🔥"
-            label={isNarrow ? `${streak}d` : `${streak} Day Streak`}
-            tone="neutral"
-            compact={isNarrow}
-          />
+          {!isNarrow ? (
+            <StatBadge
+              icon="🔥"
+              label={`${streak} Day Streak`}
+              tone="neutral"
+              compact={false}
+            />
+          ) : null}
+          {renderProfileChip()}
         </View>
       );
     }
@@ -206,6 +388,47 @@ export default function App() {
 
   const renderScreen = () => {
     switch (currentScreen) {
+      case 'ProfilePicker':
+        return (
+          <ProfilePickerScreen
+            navigation={navigation}
+            profiles={profiles}
+            adminPinConfigured={adminPinConfigured}
+            adminToken={adminToken}
+            activeProfileId={activeProfile?.id ?? null}
+            serverOnline={serverOnline}
+            loading={profilesLoading}
+            onRefreshProfiles={refreshProfiles}
+            onProfileSelected={handleProfileSelected}
+            onAdminUnlocked={setAdminToken}
+            onContinueGuest={() => navigate('Home')}
+          />
+        );
+      case 'Leaderboard':
+        return (
+          <LeaderboardScreen
+            navigation={navigation}
+            activeProfileId={activeProfile?.id ?? null}
+            profiles={profiles}
+            serverOnline={serverOnline}
+          />
+        );
+      case 'ProfileManager':
+        return (
+          <ProfileManagerScreen
+            navigation={navigation}
+            profiles={profiles}
+            adminToken={adminToken}
+            adminPinConfigured={adminPinConfigured}
+            activeProfileId={activeProfile?.id ?? null}
+            onAdminUnlocked={(token) => setAdminToken(token)}
+            onAdminLocked={() => setAdminToken(null)}
+            onProfilesChanged={refreshProfiles}
+            onActiveProfileReset={handleActiveProfileReset}
+            onActiveProfileDeleted={handleActiveProfileDeleted}
+            onActiveProfileUpdated={handleActiveProfileUpdated}
+          />
+        );
       case 'Level1Game':
         return <Level1GameScreen navigation={navigation} />;
       case 'Quiz':
@@ -270,9 +493,20 @@ export default function App() {
         return <SolarSystem2DScreen navigation={navigation} />;
       case 'Home':
       default:
-        return <HomeScreen navigation={navigation} />;
+        return (
+          <HomeScreen
+            navigation={navigation}
+            activeProfile={activeProfile}
+            serverOnline={serverOnline}
+          />
+        );
     }
   };
+
+  const showBack =
+    currentScreen === 'ProfilePicker'
+      ? !!activeProfile || !serverOnline
+      : canGoBack(navState);
 
   return (
     <View style={styles.container}>
@@ -280,7 +514,7 @@ export default function App() {
       <TopBar
         title={topBarTitle}
         showBrandLogo={currentScreen === 'Home'}
-        onBack={canGoBack(navState) ? goBack : undefined}
+        onBack={showBack ? goBack : undefined}
         backLabel={getBackLabel(navState)}
         accentColor={screenMeta.accent}
         rightSlot={renderTopBarRight()}
@@ -312,6 +546,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  profileChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(19, 27, 54, 0.92)',
+    borderWidth: 1.5,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    gap: 6,
+    maxWidth: 140,
+  },
+  profileChipCompact: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    justifyContent: 'center',
+  },
+  profileChipEmoji: {
+    fontSize: 15,
+  },
+  profileChipName: {
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    fontWeight: '800',
+    flexShrink: 1,
   },
   loadingContainer: {
     flex: 1,

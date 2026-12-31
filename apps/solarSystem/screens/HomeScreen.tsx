@@ -1,15 +1,26 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image } from 'react-native';
 import { COLORS, RADII, SPACING, SUBJECT_THEMES, SolBanner, SubjectPill } from 'shared-ui';
-import { useProgressStore, getSubjectSummaries } from 'core-logic';
+import { useProgressStore, getSubjectSummaries, type PublicProfile } from 'core-logic';
 
 const SUBJECT_ASTRONOMY = require('../assets/sprites/subject_astronomy.png');
 const SUBJECT_ANATOMY = require('../assets/sprites/subject_anatomy.png');
 const SUBJECT_CHEMISTRY = require('../assets/sprites/subject_chemistry.png');
 
-export default function HomeScreen({ navigation }: any) {
+export interface HomeScreenProps {
+  navigation: any;
+  activeProfile?: PublicProfile | null;
+  serverOnline?: boolean;
+}
+
+export default function HomeScreen({ navigation, activeProfile, serverOnline = true }: HomeScreenProps) {
   const progress = useProgressStore();
   const summaries = getSubjectSummaries(progress);
+
+  const explorerName = activeProfile?.name || 'Explorer';
+  const greeting = activeProfile
+    ? `Welcome back, ${explorerName}! Ready to explore Space, Human Anatomy, or Chemistry?`
+    : 'Welcome back, Explorer! Ready to continue your Human Anatomy adventure or blast off to Space?';
 
   const continueLabel = progress.lastActivity
     ? `Continue: ${progress.lastActivity.label} →`
@@ -29,10 +40,28 @@ export default function HomeScreen({ navigation }: any) {
         <View style={styles.heroWrapper}>
           <SolBanner
             size="lg"
-            message="Welcome back, Explorer! Ready to continue your Human Anatomy adventure or blast off to Space?"
+            message={greeting}
             actionLabel={continueLabel}
             onActionPress={handleContinue}
           />
+          <View style={styles.familyBar}>
+            <TouchableOpacity
+              style={[styles.familyPill, styles.leaderboardPill]}
+              onPress={() => navigation.navigate('Leaderboard')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.leaderboardPillText}>🏆 Family Leaderboard</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.familyPill, styles.switchPill]}
+              onPress={() => navigation.navigate('ProfilePicker')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.switchPillText}>
+                {serverOnline ? '👥 Switch / Manage Profiles' : '👥 Profiles (Offline)'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         <Text style={styles.sectionTitle}>✦ EXPLORE SUBJECTS</Text>
@@ -177,6 +206,36 @@ const styles = StyleSheet.create({
   },
   heroWrapper: {
     marginBottom: SPACING.xxl,
+    gap: SPACING.md,
+  },
+  familyBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  familyPill: {
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 10,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+  },
+  leaderboardPill: {
+    backgroundColor: 'rgba(251, 191, 36, 0.14)',
+    borderColor: 'rgba(251, 191, 36, 0.5)',
+  },
+  leaderboardPillText: {
+    color: COLORS.goldLight,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  switchPill: {
+    backgroundColor: 'rgba(167, 139, 250, 0.14)',
+    borderColor: 'rgba(167, 139, 250, 0.45)',
+  },
+  switchPillText: {
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
   },
   sectionTitle: {
     color: COLORS.astronomy,

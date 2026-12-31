@@ -24,7 +24,10 @@ export type ScreenName =
   | 'ChemistryLevel1'
   | 'ChemistryLevel2'
   | 'ChemistryLevel3'
-  | 'ChemistryLevel4';
+  | 'ChemistryLevel4'
+  | 'ProfilePicker'
+  | 'Leaderboard'
+  | 'ProfileManager';
 
 export type RouteParams = Record<string, unknown>;
 
@@ -72,6 +75,9 @@ export const SCREEN_META: Record<ScreenName, ScreenMeta> = {
   ChemistryLevel2: { title: 'Level 2: Element Families', shortLabel: 'Level 2', accent: '#34D399', hub: 'ChemistryHub' },
   ChemistryLevel3: { title: 'Level 3: Atom Builder', shortLabel: 'Level 3', accent: '#34D399', hub: 'ChemistryHub' },
   ChemistryLevel4: { title: 'Level 4: Chemistry Lab', shortLabel: 'Level 4', accent: '#34D399', hub: 'ChemistryHub' },
+  ProfilePicker: { title: "Who's Exploring?", shortLabel: 'Profiles', accent: '#FBBF24', hub: 'Home' },
+  Leaderboard: { title: 'Family Leaderboard', shortLabel: 'Leaderboard', accent: '#FBBF24', hub: 'Home' },
+  ProfileManager: { title: 'Parent Manager', shortLabel: 'Manage Users', accent: '#A78BFA', hub: 'Home' },
 };
 
 const HUB_SCREENS: ReadonlySet<ScreenName> = new Set(['Home', 'SpaceHub', 'AnatomyHub', 'ChemistryHub']);

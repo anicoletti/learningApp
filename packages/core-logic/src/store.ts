@@ -1,18 +1,31 @@
 import { create } from 'zustand';
 import {
-  ProgressSnapshot,
-  LastActivity,
-  QuizRecord,
+  type ProgressSnapshot,
+  type LastActivity,
+  type QuizRecord,
   createDefaultProgress,
+  sanitizeProgressSnapshot,
   loadProgressFromStorage,
   saveProgressToStorage,
+  saveProfileProgressToStorage,
   applyPlanetExplored,
   applyAnatomyWeekProgress,
   applyLevelProgress,
   applyQuizCompletion,
-} from './progress';
+} from './progress.ts';
+
+export type ProgressSyncHandler = (profileId: string, snapshot: ProgressSnapshot) => void;
+
+let syncHandler: ProgressSyncHandler | null = null;
+
+export function registerProgressSyncHandler(handler: ProgressSyncHandler | null): void {
+  syncHandler = handler;
+}
 
 export interface ProgressStore extends ProgressSnapshot {
+  activeProfileId: string | null;
+  setActiveProfile: (profileId: string | null, snapshot?: ProgressSnapshot) => void;
+  hydrateProgress: (snapshot: ProgressSnapshot) => void;
   markPlanetExplored: (planetId: string, minStars?: number) => void;
   recordAnatomyWeek: (week: number, stars: number) => void;
   recordLevelComplete: (levelKey: string, stars: number) => void;
@@ -42,36 +55,57 @@ function extractSnapshot(state: ProgressSnapshot): ProgressSnapshot {
   };
 }
 
+function persistAndSync(activeProfileId: string | null, next: ProgressSnapshot): void {
+  if (activeProfileId) {
+    saveProfileProgressToStorage(activeProfileId, next);
+    if (syncHandler) {
+      syncHandler(activeProfileId, next);
+    }
+  } else {
+    saveProgressToStorage(next);
+  }
+}
+
 const initialState = loadProgressFromStorage();
 
 export const useProgressStore = create<ProgressStore>((set) => ({
   ...initialState,
+  activeProfileId: null,
+
+  setActiveProfile: (profileId, snapshot) =>
+    set(() => ({
+      activeProfileId: profileId,
+      ...(snapshot ? sanitizeProgressSnapshot(snapshot) : createDefaultProgress()),
+    })),
+
+  hydrateProgress: (snapshot) =>
+    set(() => sanitizeProgressSnapshot(snapshot)),
 
   markPlanetExplored: (planetId, minStars = 1) =>
     set((state) => {
       const next = applyPlanetExplored(extractSnapshot(state), planetId, minStars);
-      saveProgressToStorage(next);
+      persistAndSync(state.activeProfileId, next);
       return next;
     }),
 
   recordAnatomyWeek: (week, stars) =>
     set((state) => {
       const next = applyAnatomyWeekProgress(extractSnapshot(state), week, stars);
-      saveProgressToStorage(next);
+      persistAndSync(state.activeProfileId, next);
       return next;
     }),
 
   recordLevelComplete: (levelKey, stars) =>
     set((state) => {
       const next = applyLevelProgress(extractSnapshot(state), levelKey, stars);
-      saveProgressToStorage(next);
+      persistAndSync(state.activeProfileId, next);
       return next;
     }),
 
   recordQuizResult: (subject, score, total, topic) =>
     set((state) => {
       const next = applyQuizCompletion(extractSnapshot(state), subject, score, total, topic);
-      saveProgressToStorage(next);
+      persistAndSync(state.activeProfileId, next);
       return next;
     }),
 
@@ -81,7 +115,7 @@ export const useProgressStore = create<ProgressStore>((set) => ({
         ...extractSnapshot(state),
         lastActivity: activity,
       };
-      saveProgressToStorage(next);
+      persistAndSync(state.activeProfileId, next);
       return next;
     }),
 
@@ -91,14 +125,14 @@ export const useProgressStore = create<ProgressStore>((set) => ({
         ...extractSnapshot(state),
         planetViewMode: mode === '3d' ? '3d' : '2d',
       };
-      saveProgressToStorage(next);
+      persistAndSync(state.activeProfileId, next);
       return next;
     }),
 
   resetProgress: () =>
-    set(() => {
+    set((state) => {
       const fresh = createDefaultProgress();
-      saveProgressToStorage(fresh);
+      persistAndSync(state.activeProfileId, fresh);
       return fresh;
     }),
 }));

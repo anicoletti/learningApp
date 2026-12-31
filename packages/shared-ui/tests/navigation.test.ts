@@ -122,4 +122,63 @@ describe('shared-ui navigation state engine', () => {
     assert.equal(state.history[0].screen, 'Home');
     assert.equal(getBackLabel(state), 'Home');
   });
+
+  it('provides accurate metadata for ProfilePicker, Leaderboard, and ProfileManager', () => {
+    assert.deepEqual(getScreenMeta('ProfilePicker'), {
+      title: "Who's Exploring?",
+      shortLabel: 'Profiles',
+      accent: '#FBBF24',
+      hub: 'Home',
+    });
+    assert.deepEqual(getScreenMeta('Leaderboard'), {
+      title: 'Family Leaderboard',
+      shortLabel: 'Leaderboard',
+      accent: '#FBBF24',
+      hub: 'Home',
+    });
+    assert.deepEqual(getScreenMeta('ProfileManager'), {
+      title: 'Parent Manager',
+      shortLabel: 'Manage Users',
+      accent: '#A78BFA',
+      hub: 'Home',
+    });
+  });
+
+  it('supports navigating to and from ProfilePicker, Leaderboard, and ProfileManager', () => {
+    let state = createInitialNavState();
+
+    state = pushRoute(state, 'ProfilePicker');
+    assert.equal(state.current.screen, 'ProfilePicker');
+    assert.equal(canGoBack(state), true);
+    assert.equal(getBackLabel(state), 'Home');
+
+    state = pushRoute(state, 'ProfileManager');
+    assert.equal(state.current.screen, 'ProfileManager');
+    assert.equal(state.history.length, 2);
+    assert.equal(getBackLabel(state), 'Profiles');
+
+    state = popRoute(state);
+    assert.equal(state.current.screen, 'ProfilePicker');
+
+    state = pushRoute(state, 'Leaderboard');
+    assert.equal(state.current.screen, 'Leaderboard');
+    assert.equal(getBackLabel(state), 'Profiles');
+
+    state = replaceRoute(state, 'ProfileManager');
+    assert.equal(state.current.screen, 'ProfileManager');
+    assert.equal(state.history.length, 2);
+
+    state = popRoute(state);
+    assert.equal(state.current.screen, 'ProfilePicker');
+    state = popRoute(state);
+    assert.equal(state.current.screen, 'Home');
+    assert.equal(canGoBack(state), false);
+
+    // Direct open of Leaderboard from a hub preserves hub back label
+    state = pushRoute(state, 'SpaceHub');
+    state = pushRoute(state, 'Leaderboard');
+    assert.equal(getBackLabel(state), 'Astronomy Hub');
+    state = popRoute(state);
+    assert.equal(state.current.screen, 'SpaceHub');
+  });
 });

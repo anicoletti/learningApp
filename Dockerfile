@@ -5,6 +5,7 @@ WORKDIR /app
 
 # Copy package management files first to maximize Docker layer caching
 COPY package.json package-lock.json turbo.json ./
+COPY apps/api/package.json ./apps/api/
 COPY apps/solarSystem/package.json ./apps/solarSystem/
 COPY packages/shared-ui/package.json ./packages/shared-ui/
 COPY packages/core-logic/package.json ./packages/core-logic/
@@ -15,18 +16,29 @@ RUN npm install
 # Copy the rest of the monorepo source code
 COPY . .
 
-# Build the project (runs turbo run build, which triggers expo export in the solarSystem app)
+# Build all workspaces (apps/api dist + apps/solarSystem Expo web dist)
 RUN npm run build
 
-# Stage 2: Serve the optimized static bundle
-FROM nginx:alpine
+# Stage 2: Unified Node.js API + Static Web Server (SQLite on /data)
+FROM node:22-alpine AS runner
 
-# Copy the built web assets from the builder stage
-# Expo's web export command drops files in the "dist" directory by default
-COPY --from=builder /app/apps/solarSystem/dist /usr/share/nginx/html
+WORKDIR /app
 
-# Expose port 80 for Coolify's reverse proxy to route traffic to
+# Verify built-in node:sqlite is available in this runtime
+RUN node -e "import('node:sqlite').then((m) => { if (!m.DatabaseSync) throw new Error('DatabaseSync missing'); })"
+
+# Copy compiled API server and exported static web bundle
+COPY --from=builder /app/apps/api/dist /app/dist
+COPY --from=builder /app/apps/solarSystem/dist /app/public
+
+# Ensure persistent SQLite volume directory exists
+RUN mkdir -p /data
+
+ENV NODE_ENV=production
+ENV PORT=80
+ENV STATIC_DIR=/app/public
+ENV DB_PATH=/data/sols-science-hub.db
+
 EXPOSE 80
 
-# Start Nginx
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["node", "/app/dist/index.js"]
