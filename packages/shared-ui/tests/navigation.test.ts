@@ -1,0 +1,107 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createInitialNavState,
+  pushRoute,
+  popRoute,
+  replaceRoute,
+  canGoBack,
+  getScreenMeta,
+  getBackLabel,
+} from '../src/navigation.ts';
+
+describe('shared-ui navigation state engine', () => {
+  it('starts on Home with empty history and cannot go back', () => {
+    const state = createInitialNavState();
+    assert.equal(state.current.screen, 'Home');
+    assert.deepEqual(state.history, []);
+    assert.equal(canGoBack(state), false);
+    assert.equal(getBackLabel(state), 'Home');
+  });
+
+  it('pushes hubs and child screens and computes accurate back labels', () => {
+    let state = createInitialNavState();
+    state = pushRoute(state, 'SpaceHub');
+    assert.equal(state.current.screen, 'SpaceHub');
+    assert.equal(state.history.length, 1);
+    assert.equal(getBackLabel(state), 'Home');
+
+    state = pushRoute(state, 'PlanetDetail', { planetId: 'mars' });
+    assert.equal(state.current.screen, 'PlanetDetail');
+    assert.deepEqual(state.current.params, { planetId: 'mars' });
+    assert.equal(state.history.length, 2);
+    assert.equal(getBackLabel(state), 'Astronomy Hub');
+  });
+
+  it('prevents circular history loops when navigating back to a hub', () => {
+    let state = createInitialNavState();
+    state = pushRoute(state, 'AnatomyHub');
+    state = pushRoute(state, 'AnatomyWeek1');
+    state = pushRoute(state, 'AnatomyTissueDefense');
+    assert.equal(state.history.length, 3);
+
+    // Jumping back to AnatomyHub resets history cleanly to [Home]
+    state = pushRoute(state, 'AnatomyHub');
+    assert.equal(state.current.screen, 'AnatomyHub');
+    assert.equal(state.history.length, 1);
+    assert.equal(state.history[0].screen, 'Home');
+  });
+
+  it('unwinds history when navigating to a previously visited non-hub screen', () => {
+    let state = createInitialNavState();
+    state = pushRoute(state, 'SpaceHub');
+    state = pushRoute(state, 'Level1');
+    state = pushRoute(state, 'Quiz');
+    assert.equal(state.history.length, 3);
+
+    // Navigating back to Level1 unwinds Quiz instead of creating a cycle
+    state = pushRoute(state, 'Level1');
+    assert.equal(state.current.screen, 'Level1');
+    assert.equal(state.history.length, 2);
+    assert.equal(state.history[1].screen, 'SpaceHub');
+  });
+
+  it('clears history when navigating to Home', () => {
+    let state = createInitialNavState();
+    state = pushRoute(state, 'SpaceHub');
+    state = pushRoute(state, 'Level1');
+    state = pushRoute(state, 'Home');
+    assert.equal(state.current.screen, 'Home');
+    assert.deepEqual(state.history, []);
+  });
+
+  it('replaces current screen without growing history on Next Week', () => {
+    let state = createInitialNavState();
+    state = pushRoute(state, 'AnatomyHub');
+    state = pushRoute(state, 'AnatomyWeek1');
+    state = replaceRoute(state, 'AnatomyWeek2');
+    state = replaceRoute(state, 'AnatomyWeek', { week: 3 });
+
+    assert.equal(state.current.screen, 'AnatomyWeek');
+    assert.deepEqual(state.current.params, { week: 3 });
+    assert.equal(state.history.length, 2);
+    assert.equal(getBackLabel(state), 'Anatomy Hub');
+  });
+
+  it('pops cleanly all the way back to Home and stays on Home', () => {
+    let state = createInitialNavState();
+    state = pushRoute(state, 'AnatomyHub');
+    state = pushRoute(state, 'AnatomyWeek', { week: 4 });
+
+    state = popRoute(state);
+    assert.equal(state.current.screen, 'AnatomyHub');
+
+    state = popRoute(state);
+    assert.equal(state.current.screen, 'Home');
+
+    state = popRoute(state);
+    assert.equal(state.current.screen, 'Home');
+    assert.deepEqual(state.history, []);
+  });
+
+  it('formats dynamic week metadata for AnatomyWeek screens', () => {
+    const meta = getScreenMeta('AnatomyWeek', { week: 6 });
+    assert.equal(meta.title, 'Week 6: Anatomy');
+    assert.equal(meta.shortLabel, 'Week 6');
+  });
+});

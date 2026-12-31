@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ImageBackground } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ImageBackground, StyleProp, ViewStyle, TextStyle } from 'react-native';
 import { quizQuestions } from '../data/quizData';
 
 const SPACE_BG = 'https://images.unsplash.com/photo-1506318137071-a8e063b4bec0?q=80&w=3000&auto=format&fit=crop';
@@ -57,13 +57,6 @@ export default function QuizScreen({ navigation }: any) {
     <ImageBackground source={{ uri: SPACE_BG }} style={styles.container}>
       <View style={styles.darkOverlay} />
 
-      <TouchableOpacity 
-        style={styles.closeHeaderButton} 
-        onPress={() => navigation.navigate('Level1')}
-      >
-        <Text style={styles.closeHeaderButtonText}>✕</Text>
-      </TouchableOpacity>
-      
       <View style={styles.content}>
         {showResults ? (
           <View style={styles.card}>
@@ -83,9 +76,9 @@ export default function QuizScreen({ navigation }: any) {
             <Text style={styles.questionText}>{question.question}</Text>
             
             <View style={styles.optionsContainer}>
-              {question.options.map((option, index) => {
-                let buttonStyle = styles.optionButton;
-                let textStyle = styles.optionText;
+              {question.options.map((option: string, index: number) => {
+                let buttonStyle: StyleProp<ViewStyle> = styles.optionButton;
+                let textStyle: StyleProp<TextStyle> = styles.optionText;
                 
                 if (selectedAnswer) {
                   if (option === question.correctAnswer) {
