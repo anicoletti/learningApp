@@ -3,9 +3,13 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StyleProp, ViewSt
 import { COLORS, RADII, SPACING, SolMascot } from 'shared-ui';
 import { useProgressStore, calculateQuizStars } from 'core-logic';
 import { selectQuizQuestions, QuizQuestion } from '../data/quizData';
+import { planets } from '../data/planets';
 
 export default function QuizScreen({ navigation, routeParams }: any) {
   const planetId: string | undefined = routeParams?.planetId;
+  const targetPlanet = planetId ? planets.find((p) => p.id === planetId) : undefined;
+  const quizScopeLabel = targetPlanet ? `${targetPlanet.name} Quiz` : 'Solar System Quiz';
+  const accentColor = targetPlanet?.color || COLORS.astronomy;
   const recordQuizResult = useProgressStore((s) => s.recordQuizResult);
 
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -58,7 +62,9 @@ export default function QuizScreen({ navigation, routeParams }: any) {
         {showResults ? (
           <View style={styles.card}>
             <SolMascot size="lg" variant="space" />
-            <Text style={styles.title}>Quiz Complete!</Text>
+            <Text style={styles.title}>
+              {targetPlanet ? `${targetPlanet.name} Quiz Complete!` : 'Solar System Quiz Complete!'}
+            </Text>
             <View style={styles.starsRow}>
               {[1, 2, 3].map((n) => (
                 <Text key={n} style={[styles.bigStar, n <= starsEarned ? styles.starGold : styles.starDim]}>
@@ -90,6 +96,9 @@ export default function QuizScreen({ navigation, routeParams }: any) {
           </View>
         ) : (
           <View style={styles.card}>
+            <View style={[styles.scopeBadge, { borderColor: accentColor }]}>
+              <Text style={[styles.scopeBadgeText, { color: accentColor }]}>★ {quizScopeLabel}</Text>
+            </View>
             <View style={styles.topMetaRow}>
               <Text style={styles.progressText}>
                 Question {currentQuestionIndex + 1} of {activeQuestions.length}
@@ -175,6 +184,20 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderSubtle,
     alignItems: 'center',
     gap: SPACING.md,
+  },
+  scopeBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  scopeBadgeText: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
   },
   topMetaRow: {
     width: '100%',
