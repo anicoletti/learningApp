@@ -146,4 +146,36 @@ describe('Phase 5 visual assets, 3D textures, NASA galleries, and HUD integrity'
     }
     assert.equal(nightSky.includes('markerHalo'), false, 'NightSkyScreen must render borderless floating planets without markerHalo');
   });
+
+  it('bundles all 45 Weeks 5-12 anatomy_v2 PNG sprites and 4 unified animated 2D stage components', () => {
+    const v2Dir = path.join(appRoot, 'assets', 'anatomy_v2');
+    assert.ok(fs.existsSync(v2Dir), 'Missing assets/anatomy_v2 directory');
+    const pngs = fs.readdirSync(v2Dir).filter((f) => f.endsWith('.png'));
+    assert.ok(pngs.length >= 45, `Expected at least 45 anatomy_v2 sprites, found ${pngs.length}`);
+    for (const file of pngs) {
+      const size = fs.statSync(path.join(v2Dir, file)).size;
+      assert.ok(size > 1000, `anatomy_v2 sprite too small: ${file} (${size} bytes)`);
+    }
+
+    const stagesDir = path.join(appRoot, 'components', 'anatomy');
+    const stageFiles = [
+      'CutawayPipelineStage.tsx',
+      'ConveyorSorterStage.tsx',
+      'VesselRouterStage.tsx',
+      'BloodstreamExpressStage.tsx',
+    ];
+    for (const file of stageFiles) {
+      const full = path.join(stagesDir, file);
+      assert.ok(fs.existsSync(full), `Missing unified 2D stage component: ${file}`);
+      const content = fs.readFileSync(full, 'utf8');
+      assert.equal(content.includes('useNativeDriver: true'), false, `${file} must use useNativeDriver: false for web compatibility`);
+      assert.equal(content.includes('\u2014'), false, `${file} must not contain em-dashes`);
+    }
+
+    const arcadeSrc = fs.readFileSync(path.join(appRoot, 'screens', 'AnatomyArcadeScreen.tsx'), 'utf8');
+    assert.ok(arcadeSrc.includes('maxWidth: 960'), 'AnatomyArcadeScreen must center HUD and playfield with maxWidth: 960');
+    for (const comp of ['CutawayPipelineStage', 'ConveyorSorterStage', 'VesselRouterStage', 'BloodstreamExpressStage']) {
+      assert.ok(arcadeSrc.includes(comp), `AnatomyArcadeScreen must wire ${comp}`);
+    }
+  });
 });

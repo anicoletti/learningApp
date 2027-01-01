@@ -132,17 +132,38 @@ describe('chemistry data, rules, and Anatomy Weeks 5-12 arcade games', () => {
       assert.ok(w.gameName, `Week ${w.week} is missing gameName`);
     }
 
+    const expectedStages: Record<number, string> = {
+      5: 'conveyor',
+      6: 'cutaway',
+      7: 'conveyor',
+      8: 'vessel',
+      9: 'vessel',
+      10: 'cutaway',
+      11: 'bloodstream',
+      12: 'bloodstream',
+    };
+
     for (let week = 5; week <= 12; week++) {
       const game = ANATOMY_ARCADE_GAMES[week];
       assert.ok(game, `Missing ANATOMY_ARCADE_GAMES entry for week ${week}`);
+      assert.equal(game.stageType, expectedStages[week], `Unexpected stageType for week ${week}`);
       if (game.mechanic === 'pipeline') {
         assert.ok((game.steps?.length ?? 0) >= 4, `Week ${week} pipeline needs steps`);
+        for (const step of game.steps ?? []) {
+          assert.ok(step.spriteKey.trim().length > 0, `Week ${week} step "${step.id}" missing spriteKey`);
+          assert.ok(step.slotX > 0 && step.slotX < 1, `Week ${week} step "${step.id}" invalid slotX`);
+          assert.ok(step.slotY > 0 && step.slotY < 1, `Week ${week} step "${step.id}" invalid slotY`);
+        }
       } else {
         assert.ok((game.options?.length ?? 0) >= 4, `Week ${week} needs options`);
         assert.ok((game.scenarios?.length ?? 0) >= 5, `Week ${week} needs scenarios`);
         const optIds = new Set(game.options?.map((o) => o.id));
+        for (const o of game.options ?? []) {
+          assert.ok(o.spriteKey.trim().length > 0, `Week ${week} option "${o.id}" missing spriteKey`);
+        }
         for (const s of game.scenarios ?? []) {
           assert.ok(optIds.has(s.answerId), `Week ${week} scenario has invalid answerId "${s.answerId}"`);
+          assert.ok(s.shortLabel.trim().length > 0, `Week ${week} scenario missing shortLabel`);
         }
       }
     }

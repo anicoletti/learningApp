@@ -1,8 +1,12 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import { COLORS, RADII, SPACING } from 'shared-ui';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { COLORS, RADII, SPACING, SolMascot } from 'shared-ui';
 import { useProgressStore } from 'core-logic';
 import { getAnatomyArcadeGame } from '../data/anatomyArcadeData';
+import CutawayPipelineStage from '../components/anatomy/CutawayPipelineStage';
+import ConveyorSorterStage from '../components/anatomy/ConveyorSorterStage';
+import VesselRouterStage from '../components/anatomy/VesselRouterStage';
+import BloodstreamExpressStage from '../components/anatomy/BloodstreamExpressStage';
 
 export default function AnatomyArcadeScreen({ navigation, routeParams }: any) {
   const week: number = typeof routeParams?.week === 'number' ? routeParams.week : 5;
@@ -10,14 +14,40 @@ export default function AnatomyArcadeScreen({ navigation, routeParams }: any) {
   const recordAnatomyWeek = useProgressStore((s) => s.recordAnatomyWeek);
 
   const [pipelineBuilt, setPipelineBuilt] = useState<string[]>([]);
+  const [lastPlacedId, setLastPlacedId] = useState<string | null>(null);
+  const [wrongPulseId, setWrongPulseId] = useState<string | null>(null);
+
   const [scenarioIdx, setScenarioIdx] = useState(0);
+  const [lastMatchedOptionId, setLastMatchedOptionId] = useState<string | null>(null);
+  const [wrongOptionId, setWrongOptionId] = useState<string | null>(null);
+  const [advancing, setAdvancing] = useState(false);
+
   const [streak, setStreak] = useState(0);
   const [shield, setShield] = useState(100);
   const [feedback, setFeedback] = useState<{ text: string; tone: 'good' | 'hint' } | null>(null);
   const [won, setWon] = useState(false);
 
+  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = () => {
+    if (advanceTimerRef.current) {
+      clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    if (pulseTimerRef.current) {
+      clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearTimers();
+  }, []);
+
   const shuffledSteps = useMemo(() => {
     if (!game?.steps) return [];
+    // Deterministic scrambled order distinct from the true anatomical sequence
     return [...game.steps].sort((a, b) => a.label.localeCompare(b.label));
   }, [week]);
 
@@ -35,8 +65,14 @@ export default function AnatomyArcadeScreen({ navigation, routeParams }: any) {
   }
 
   const resetGame = () => {
+    clearTimers();
     setPipelineBuilt([]);
+    setLastPlacedId(null);
+    setWrongPulseId(null);
     setScenarioIdx(0);
+    setLastMatchedOptionId(null);
+    setWrongOptionId(null);
+    setAdvancing(false);
     setStreak(0);
     setShield(100);
     setFeedback(null);
@@ -46,39 +82,63 @@ export default function AnatomyArcadeScreen({ navigation, routeParams }: any) {
   const handlePipelinePick = (stepId: string) => {
     if (!game.steps || won) return;
     const expected = game.steps[pipelineBuilt.length];
+    if (!expected) return;
+
     if (stepId === expected.id) {
       const next = [...pipelineBuilt, stepId];
       setPipelineBuilt(next);
-      setFeedback({ text: `✓ Station ${next.length}: ${expected.label}!`, tone: 'good' });
+      setLastPlacedId(stepId);
+      setWrongPulseId(null);
+      setStreak((s) => s + 1);
+      setFeedback({ text: `✓ Station ${next.length}: ${expected.label} locked in!`, tone: 'good' });
+
       if (next.length === game.steps.length) {
-        setWon(true);
         recordAnatomyWeek(week, 3);
+        advanceTimerRef.current = setTimeout(() => {
+          setWon(true);
+        }, 650);
       }
     } else {
-      setFeedback({ text: `Not quite yet! Hint: ${expected.hint}`, tone: 'hint' });
+      setWrongPulseId(stepId);
       setStreak(0);
+      setFeedback({ text: `Not quite yet! Hint: ${expected.hint}`, tone: 'hint' });
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = setTimeout(() => setWrongPulseId(null), 500);
     }
   };
 
   const handleScenarioPick = (optionId: string) => {
-    if (!game.scenarios || won) return;
+    if (!game.scenarios || won || advancing) return;
     const current = game.scenarios[scenarioIdx];
+    if (!current) return;
+
     if (optionId === current.answerId) {
+      setAdvancing(true);
+      setLastMatchedOptionId(optionId);
+      setWrongOptionId(null);
       setStreak((s) => s + 1);
       setShield((sh) => Math.min(100, sh + 5));
-      setFeedback({ text: '✓ Direct match! Great job!', tone: 'good' });
-      if (scenarioIdx + 1 >= game.scenarios.length) {
-        setWon(true);
-        recordAnatomyWeek(week, 3);
-      } else {
-        setScenarioIdx((i) => i + 1);
-      }
+      setFeedback({ text: `✓ Direct hit! ${current.shortLabel} routed cleanly!`, tone: 'good' });
+
+      advanceTimerRef.current = setTimeout(() => {
+        setLastMatchedOptionId(null);
+        setAdvancing(false);
+        if (scenarioIdx + 1 >= game.scenarios!.length) {
+          setWon(true);
+          recordAnatomyWeek(week, 3);
+        } else {
+          setScenarioIdx((i) => i + 1);
+        }
+      }, 540);
     } else {
+      setWrongOptionId(optionId);
       setStreak(0);
       if (game.mechanic === 'checkpoint') {
         setShield((sh) => Math.max(20, sh - 15));
       }
       setFeedback({ text: `Hint: ${current.hint}`, tone: 'hint' });
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = setTimeout(() => setWrongOptionId(null), 480);
     }
   };
 
@@ -92,150 +152,114 @@ export default function AnatomyArcadeScreen({ navigation, routeParams }: any) {
 
   const totalSteps =
     game.mechanic === 'pipeline' ? game.steps?.length ?? 0 : game.scenarios?.length ?? 0;
-  const doneSteps = game.mechanic === 'pipeline' ? pipelineBuilt.length : won ? totalSteps : scenarioIdx;
+  const doneSteps =
+    game.mechanic === 'pipeline' ? pipelineBuilt.length : won ? totalSteps : scenarioIdx;
 
   return (
     <View style={styles.container}>
-      {/* Live Arcade HUD */}
-      <View style={styles.hudBar}>
-        <View style={styles.hudLeft}>
-          <Text style={[styles.hudTitle, { color: game.accent }]}>{game.title}</Text>
-          <Text style={styles.hudMeta}>
-            Progress: {doneSteps}/{totalSteps}
-          </Text>
-          {game.mechanic === 'checkpoint' ? (
-            <Text style={styles.shieldText}>🛡️ Shield: {shield}%</Text>
-          ) : null}
-          {streak > 1 ? <Text style={styles.streakBadge}>🔥 {streak} Streak</Text> : null}
+      {/* Centered Live Arcade HUD matching Weeks 1-4 polish */}
+      <View style={styles.hudOuter}>
+        <View style={styles.hudBar}>
+          <View style={styles.hudLeft}>
+            <Text style={[styles.hudTitle, { color: game.accent }]}>{game.title}</Text>
+            <View style={styles.hudChip}>
+              <Text style={styles.hudMeta}>
+                Progress: {doneSteps}/{totalSteps}
+              </Text>
+            </View>
+            {game.mechanic === 'checkpoint' ? (
+              <View style={styles.shieldChip}>
+                <Text style={styles.shieldText}>🛡️ Shield: {shield}%</Text>
+              </View>
+            ) : null}
+            {streak > 1 ? (
+              <View style={styles.streakChip}>
+                <Text style={styles.streakBadge}>🔥 {streak}x Streak</Text>
+              </View>
+            ) : null}
+          </View>
+          <TouchableOpacity style={styles.resetBtn} onPress={resetGame} activeOpacity={0.8}>
+            <Text style={styles.resetText}>↺ Reset</Text>
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity style={styles.resetBtn} onPress={resetGame}>
-          <Text style={styles.resetText}>↺ Reset</Text>
-        </TouchableOpacity>
       </View>
 
-      {feedback ? (
-        <View
-          style={[
-            styles.feedbackBar,
-            feedback.tone === 'good' ? styles.feedbackGood : styles.feedbackHint,
-          ]}
-        >
-          <Text style={styles.feedbackText}>{feedback.text}</Text>
+      {feedback && game.stageType !== 'cutaway' ? (
+        <View style={styles.feedbackOuter}>
+          <View
+            style={[
+              styles.feedbackBar,
+              feedback.tone === 'good' ? styles.feedbackGood : styles.feedbackHint,
+            ]}
+          >
+            <Text style={styles.feedbackText}>{feedback.text}</Text>
+          </View>
         </View>
       ) : null}
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <Text style={styles.instructions}>{game.instructions}</Text>
-
-        {/* Visual progress track */}
-        <View style={styles.progressTrack}>
-          <View
-            style={[
-              styles.progressFill,
-              {
-                width: `${totalSteps > 0 ? (doneSteps / totalSteps) * 100 : 0}%`,
-                backgroundColor: game.accent,
-              },
-            ]}
-          />
-        </View>
-
-        {game.mechanic === 'pipeline' && game.steps ? (
-          <View style={styles.pipelineWrap}>
-            <Text style={styles.subHeader}>BUILT PATH</Text>
-            <View style={styles.trackRow}>
-              {game.steps.map((step, i) => {
-                const filled = pipelineBuilt.includes(step.id);
-                const isNext = i === pipelineBuilt.length;
-                return (
-                  <View
-                    key={step.id}
-                    style={[
-                      styles.pipeSlot,
-                      filled && { borderColor: step.color, backgroundColor: 'rgba(74, 222, 128, 0.14)' },
-                      isNext && { borderColor: game.accent, borderStyle: 'solid' },
-                    ]}
-                  >
-                    <Text style={styles.pipeNum}>#{i + 1}</Text>
-                    <Text style={styles.pipeIcon}>{filled ? step.icon : '⬜'}</Text>
-                    <Text style={styles.pipeLabel}>{filled ? step.label : 'Next?'}</Text>
-                  </View>
-                );
-              })}
-            </View>
-
-            <Text style={styles.subHeader}>TAP THE NEXT STATION</Text>
-            <View style={styles.optionsGrid}>
-              {shuffledSteps
-                .filter((s) => !pipelineBuilt.includes(s.id))
-                .map((step) => (
-                  <TouchableOpacity
-                    key={step.id}
-                    style={[styles.choiceCard, { borderColor: step.color }]}
-                    onPress={() => handlePipelinePick(step.id)}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.choiceIcon}>{step.icon}</Text>
-                    <Text style={styles.choiceLabel}>{step.label}</Text>
-                  </TouchableOpacity>
-                ))}
-            </View>
-          </View>
-        ) : game.scenarios && game.options ? (
-          <View style={styles.dispatchWrap}>
-            <View style={[styles.promptCard, { borderColor: game.accent }]}>
-              <Text style={[styles.promptTag, { color: game.accent }]}>
-                {game.mechanic === 'checkpoint' ? 'ALERT MISSION' : 'INCOMING CARD'} #{scenarioIdx + 1}
-              </Text>
-              <Text style={styles.promptText}>
-                {game.scenarios[scenarioIdx]?.prompt}
-              </Text>
-            </View>
-
-            <Text style={styles.subHeader}>
-              {game.mechanic === 'checkpoint' ? 'ACTIVATE DEFENDER' : 'ROUTE TO MATCHING PART'}
-            </Text>
-            <View style={styles.optionsGrid}>
-              {game.options.map((opt) => (
-                <TouchableOpacity
-                  key={opt.id}
-                  style={[styles.choiceCard, { borderColor: opt.color }]}
-                  onPress={() => handleScenarioPick(opt.id)}
-                  activeOpacity={0.85}
-                  disabled={won}
-                >
-                  <Text style={styles.choiceIcon}>{opt.icon}</Text>
-                  <Text style={styles.choiceLabel}>{opt.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        ) : null}
-
+      <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {won ? (
           <View style={styles.winCard}>
-            <Text style={styles.winStars}>★★★</Text>
-            <Text style={styles.winTitle}>{game.title} Complete!</Text>
+            <SolMascot size="lg" variant="anatomy" />
+            <Text style={styles.winTitle}>{game.title} Mastered!</Text>
+            <Text style={styles.winStars}>★ ★ ★</Text>
             <Text style={styles.winDesc}>
-              You mastered Week {week} and earned 3 shiny stars!
+              You earned 3 stars for Week {week} and completed every stage cleanly!
             </Text>
-            <View style={styles.winBtns}>
-              <TouchableOpacity style={styles.btnSecondary} onPress={resetGame}>
+            <View style={styles.winButtons}>
+              <TouchableOpacity style={styles.btnSecondary} onPress={resetGame} activeOpacity={0.85}>
                 <Text style={styles.btnSecondaryText}>Play Again</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.btnSecondary}
-                onPress={() => navigation.goBack()}
-              >
-                <Text style={styles.btnSecondaryText}>Back to Lesson</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.btnPrimary} onPress={goNextWeek}>
+              <TouchableOpacity style={styles.btnPrimary} onPress={goNextWeek} activeOpacity={0.85}>
                 <Text style={styles.btnPrimaryText}>
-                  {week < 12 ? `Week ${week + 1} →` : 'Anatomy Hub'}
+                  {week < 12 ? `Next: Week ${week + 1} →` : 'Back to Anatomy Hub'}
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
+        ) : game.stageType === 'cutaway' && game.steps ? (
+          <CutawayPipelineStage
+            game={game}
+            steps={game.steps}
+            shuffledTray={shuffledSteps}
+            placedIds={pipelineBuilt}
+            lastPlacedId={lastPlacedId}
+            wrongPulseId={wrongPulseId}
+            feedbackText={feedback?.text ?? null}
+            feedbackTone={feedback?.tone ?? 'hint'}
+            onPickStep={handlePipelinePick}
+          />
+        ) : game.stageType === 'conveyor' && game.options && game.scenarios ? (
+          <ConveyorSorterStage
+            game={game}
+            options={game.options}
+            scenarios={game.scenarios}
+            scenarioIdx={scenarioIdx}
+            lastMatchedOptionId={lastMatchedOptionId}
+            wrongOptionId={wrongOptionId}
+            onPickOption={handleScenarioPick}
+          />
+        ) : game.stageType === 'vessel' && game.options && game.scenarios ? (
+          <VesselRouterStage
+            game={game}
+            options={game.options}
+            scenarios={game.scenarios}
+            scenarioIdx={scenarioIdx}
+            shield={shield}
+            lastMatchedOptionId={lastMatchedOptionId}
+            wrongOptionId={wrongOptionId}
+            onPickOption={handleScenarioPick}
+          />
+        ) : game.options && game.scenarios ? (
+          <BloodstreamExpressStage
+            game={game}
+            options={game.options}
+            scenarios={game.scenarios}
+            scenarioIdx={scenarioIdx}
+            lastMatchedOptionId={lastMatchedOptionId}
+            wrongOptionId={wrongOptionId}
+            onPickOption={handleScenarioPick}
+          />
         ) : null}
       </ScrollView>
     </View>
@@ -244,118 +268,145 @@ export default function AnatomyArcadeScreen({ navigation, routeParams }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgPrimary },
-  emptyBox: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: SPACING.md, padding: SPACING.xl },
-  emptyText: { color: COLORS.textPrimary, fontSize: 16, textAlign: 'center' },
+  hudOuter: {
+    width: '100%',
+    backgroundColor: COLORS.bgTopBar,
+    borderBottomWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    alignItems: 'center',
+  },
   hudBar: {
+    width: '100%',
+    maxWidth: 960,
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 10,
+    gap: SPACING.sm,
+    flexWrap: 'wrap',
+  },
+  hudLeft: {
+    flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: SPACING.sm,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.sm,
-    backgroundColor: COLORS.bgSurface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderSubtle,
   },
-  hudLeft: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.md },
   hudTitle: { fontSize: 16, fontWeight: '900' },
-  hudMeta: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '800' },
-  shieldText: { color: COLORS.astronomy, fontSize: 13, fontWeight: '800' },
-  streakBadge: { color: COLORS.gold, fontSize: 13, fontWeight: '900' },
-  resetBtn: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 6,
+  hudChip: {
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.bgSurfaceElevated,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
   },
-  resetText: { color: COLORS.textSecondary, fontSize: 13, fontWeight: '700' },
-  feedbackBar: { paddingHorizontal: SPACING.lg, paddingVertical: 8, borderBottomWidth: 1 },
-  feedbackGood: { backgroundColor: 'rgba(74, 222, 128, 0.14)', borderBottomColor: COLORS.success },
-  feedbackHint: { backgroundColor: 'rgba(251, 191, 36, 0.14)', borderBottomColor: COLORS.gold },
-  feedbackText: { color: COLORS.textPrimary, fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  body: {
-    padding: SPACING.xl,
-    maxWidth: 880,
+  hudMeta: { color: COLORS.textPrimary, fontSize: 12, fontWeight: '700' },
+  shieldChip: {
+    backgroundColor: 'rgba(74, 222, 128, 0.14)',
+    borderRadius: RADII.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(74, 222, 128, 0.45)',
+  },
+  shieldText: { color: COLORS.success, fontSize: 12, fontWeight: '800' },
+  streakChip: {
+    backgroundColor: 'rgba(251, 191, 36, 0.16)',
+    borderRadius: RADII.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.45)',
+  },
+  streakBadge: { color: COLORS.goldLight, fontSize: 12, fontWeight: '800' },
+  resetBtn: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+  },
+  resetText: { color: COLORS.textPrimary, fontSize: 12, fontWeight: '700' },
+  feedbackOuter: {
+    width: '100%',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+  },
+  feedbackBar: {
+    width: '100%',
+    maxWidth: 960,
+    paddingVertical: 8,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+  },
+  feedbackGood: {
+    backgroundColor: 'rgba(74, 222, 128, 0.15)',
+    borderColor: 'rgba(74, 222, 128, 0.45)',
+  },
+  feedbackHint: {
+    backgroundColor: 'rgba(251, 191, 36, 0.14)',
+    borderColor: 'rgba(251, 191, 36, 0.45)',
+  },
+  feedbackText: {
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  scrollBody: {
+    padding: SPACING.lg,
+    paddingBottom: SPACING.xxl * 2,
+    maxWidth: 960,
     width: '100%',
     alignSelf: 'center',
     gap: SPACING.lg,
-    paddingBottom: SPACING.xxl * 2,
   },
-  instructions: { color: COLORS.textSecondary, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  progressTrack: { height: 10, borderRadius: RADII.pill, backgroundColor: '#1E293B', overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: RADII.pill },
-  subHeader: { color: COLORS.textMuted, fontSize: 12, fontWeight: '900', letterSpacing: 1.4, marginTop: 4 },
-  pipelineWrap: { gap: SPACING.md },
-  trackRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  pipeSlot: {
-    flexGrow: 1,
-    flexBasis: 110,
-    backgroundColor: COLORS.bgSurface,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: COLORS.borderSubtle,
-    borderRadius: RADII.md,
-    padding: SPACING.md,
+  emptyBox: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 4,
+    gap: SPACING.lg,
+    padding: SPACING.xl,
   },
-  pipeNum: { color: COLORS.textMuted, fontSize: 11, fontWeight: '800' },
-  pipeIcon: { fontSize: 26 },
-  pipeLabel: { color: COLORS.textPrimary, fontSize: 12, fontWeight: '800', textAlign: 'center' },
-  dispatchWrap: { gap: SPACING.md },
-  promptCard: {
-    backgroundColor: COLORS.bgSurface,
-    borderRadius: RADII.lg,
-    borderWidth: 2,
-    padding: SPACING.xxl,
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  promptTag: { fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
-  promptText: { color: COLORS.textPrimary, fontSize: 22, fontWeight: '800', textAlign: 'center', lineHeight: 30 },
-  optionsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
-  choiceCard: {
-    flexGrow: 1,
-    flexBasis: 145,
-    backgroundColor: COLORS.bgSurfaceElevated,
-    borderRadius: RADII.md,
-    borderWidth: 2,
-    padding: SPACING.lg,
-    alignItems: 'center',
-    gap: 6,
-  },
-  choiceIcon: { fontSize: 30 },
-  choiceLabel: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '800', textAlign: 'center' },
+  emptyText: { color: COLORS.textSecondary, fontSize: 16 },
   winCard: {
     backgroundColor: COLORS.bgSurface,
     borderRadius: RADII.lg,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: COLORS.success,
     padding: SPACING.xxl,
     alignItems: 'center',
     gap: SPACING.md,
+    marginTop: SPACING.md,
   },
-  winStars: { color: COLORS.gold, fontSize: 38, letterSpacing: 6 },
-  winTitle: { color: COLORS.textPrimary, fontSize: 24, fontWeight: '900', textAlign: 'center' },
-  winDesc: { color: COLORS.textSecondary, fontSize: 15, textAlign: 'center' },
-  winBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, justifyContent: 'center' },
+  winTitle: { color: COLORS.textPrimary, fontSize: 26, fontWeight: '900', textAlign: 'center' },
+  winStars: { color: COLORS.gold, fontSize: 36, letterSpacing: 6 },
+  winDesc: { color: COLORS.textSecondary, fontSize: 15, textAlign: 'center', maxWidth: 460 },
+  winButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+    marginTop: SPACING.sm,
+    justifyContent: 'center',
+  },
+  btnPrimary: {
+    backgroundColor: COLORS.anatomy,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: 12,
+    borderRadius: RADII.pill,
+  },
+  btnPrimaryText: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '800' },
   btnSecondary: {
-    backgroundColor: COLORS.bgSurfaceElevated,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
     borderColor: COLORS.borderStrong,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: 11,
-    borderRadius: RADII.pill,
-  },
-  btnSecondaryText: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '800' },
-  btnPrimary: {
-    backgroundColor: COLORS.success,
     paddingHorizontal: SPACING.xl,
-    paddingVertical: 11,
+    paddingVertical: 12,
     borderRadius: RADII.pill,
   },
-  btnPrimaryText: { color: COLORS.textInverse, fontSize: 14, fontWeight: '900' },
+  btnSecondaryText: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '700' },
 });
