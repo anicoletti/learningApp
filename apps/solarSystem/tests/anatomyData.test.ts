@@ -64,4 +64,18 @@ describe('anatomy curriculum and Week 1-4 2D games integrity', () => {
       );
     }
   });
+
+  it('always passes { week: data.week } when launching any Anatomy 2D arcade game from AnatomyGenericScreen', () => {
+    const source = fs.readFileSync(path.join(appRoot, 'screens', 'AnatomyGenericScreen.tsx'), 'utf8');
+    const bareNavigatePattern = /navigation\.navigate\(\s*data\.gameScreen\s*\)/g;
+    assert.equal(
+      bareNavigatePattern.test(source),
+      false,
+      'AnatomyGenericScreen must never call navigation.navigate(data.gameScreen) without { week: data.week }'
+    );
+    assert.ok(
+      source.includes('navigation.navigate(data.gameScreen, { week: data.week })'),
+      'AnatomyGenericScreen must pass { week: data.week } when launching data.gameScreen'
+    );
+  });
 });

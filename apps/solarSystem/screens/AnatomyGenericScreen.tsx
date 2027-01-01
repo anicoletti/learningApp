@@ -73,6 +73,12 @@ export default function AnatomyGenericScreen({ navigation, routeParams }: any) {
     setFeedback(null);
   };
 
+  const openArcade = () => {
+    if (data.gameScreen) {
+      navigation.navigate(data.gameScreen, { week: data.week });
+    }
+  };
+
   const goNextWeek = () => {
     if (week < 12) {
       if (week + 1 === 2) navigation.replace('AnatomyWeek2');
@@ -101,7 +107,7 @@ export default function AnatomyGenericScreen({ navigation, routeParams }: any) {
         {data.gameScreen ? (
           <TouchableOpacity
             style={[styles.modeBtn, styles.arcadeBtn]}
-            onPress={() => navigation.navigate(data.gameScreen, { week: data.week })}
+            onPress={openArcade}
           >
             <Text style={styles.arcadeBtnText}>🕹️ 2D Arcade</Text>
           </TouchableOpacity>
@@ -150,7 +156,7 @@ export default function AnatomyGenericScreen({ navigation, routeParams }: any) {
               {data.gameScreen ? (
                 <TouchableOpacity
                   style={[styles.primaryCta, { backgroundColor: COLORS.anatomy }]}
-                  onPress={() => navigation.navigate(data.gameScreen)}
+                  onPress={openArcade}
                   activeOpacity={0.85}
                 >
                   <Text style={[styles.primaryCtaText, { color: COLORS.textPrimary }]}>
@@ -240,7 +246,7 @@ export default function AnatomyGenericScreen({ navigation, routeParams }: any) {
                 {data.gameScreen ? (
                   <TouchableOpacity
                     style={[styles.nextButton, { backgroundColor: COLORS.gold }]}
-                    onPress={() => navigation.navigate(data.gameScreen)}
+                    onPress={openArcade}
                   >
                     <Text style={[styles.nextButtonText, { color: COLORS.textInverse }]}>
                       🕹️ Play 2D Arcade →
